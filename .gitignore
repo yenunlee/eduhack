@@ -8,3 +8,8 @@ dist/
 *.sqlite3
 *.db
 .omc/
+out/
+*.tsbuildinfo
+playwright-report/
+test-results/
+.data/
