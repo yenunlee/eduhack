@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { orb } from "./engine";
+import { getTheme } from "@/lib/theme";
 
 interface OrbProps {
   className?: string;
@@ -25,6 +26,7 @@ export function Orb({ className, interactive, onHover, label = "Meno orb" }: Orb
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    orb.setTheme(getTheme());
     let w = 0;
     let h = 0;
     let dpr = 1;

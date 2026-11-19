@@ -1,15 +1,24 @@
 /**
- * The orb: a sphere of dots laid out in latitude rings. A highlighted ring
- * sweeps across it while the whole sphere tumbles about a changing axis.
- * Voice amplitude makes it breathe and ripple. In "space" mode the same dots
- * become the fit space: tools settle at their projected positions and the
- * classroom vector appears with arcs to its nearest matches.
+ * The orb: a sphere of dots laid out in latitude rings.
+ *
+ * Thinking is a dial. The sphere holds still on a diagonal axis; two parallel
+ * rings with a gap between them keep their colour while every other dot goes
+ * pale and soft. The two rings tick round one full turn, one click per step,
+ * then the whole sphere snaps to a new orientation and picks two new rings.
+ *
+ * Listening holds the sphere still and lets the voice ripple through it. In
+ * "space" mode the same dots become the fit space: tools settle at their
+ * projected positions and the classroom vector appears with arcs to its
+ * nearest matches.
  *
  * One engine instance is shared by every <Orb/> canvas so the motion is
  * continuous when one view hands the orb to the next.
  */
 
+import { click } from "@/lib/sound";
+
 export type OrbMode = "idle" | "listen" | "think" | "space";
+export type OrbTheme = "light" | "dark";
 type V3 = [number, number, number];
 type Q = [number, number, number, number];
 
@@ -33,6 +42,7 @@ interface Dot {
   s: number; // sin(latitude): the ring coordinate
   lat: number;
   lon: number;
+  ring: number;
   tool: number; // index into space.tools, or -1
 }
 
@@ -43,10 +53,25 @@ interface Projected {
   depth: number;
 }
 
-const ACCENT: V3 = [255, 106, 61];
-const HOT: V3 = [255, 222, 204];
-const WHITE: V3 = [247, 248, 248];
-const DIM: V3 = [98, 102, 109];
+interface Palette {
+  accent: V3;
+  /** Colour the selected rings and the voice ripple move toward. */
+  hi: V3;
+  /** Classroom point, top matches and labels in fit space. */
+  ink: V3;
+  dim: V3;
+  label: V3;
+  glow: number;
+  /** How far unselected dots fade while the dial turns. */
+  fade: number;
+  /** Dot size multiplier: dots read smaller on white. */
+  size: number;
+}
+
+const PALETTES: Record<OrbTheme, Palette> = {
+  dark: { accent: [255, 106, 61], hi: [255, 222, 204], ink: [247, 248, 248], dim: [98, 102, 109], label: [138, 143, 152], glow: 0.11, fade: 0.5, size: 1 },
+  light: { accent: [255, 106, 61], hi: [222, 66, 14], ink: [17, 17, 19], dim: [196, 196, 202], label: [110, 110, 118], glow: 0.13, fade: 0.45, size: 1.14 },
+};
 
 // ---------- vector + quaternion helpers ----------
 const len3 = (v: V3) => Math.hypot(v[0], v[1], v[2]);
@@ -125,19 +150,30 @@ const rgba = (c: V3, a: number) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a
 // ---------- engine ----------
 const RINGS = 19;
 const PER_RING = 38;
+const TAU = Math.PI * 2;
+const Y: V3 = [0, 1, 0];
+
+const easeOutBack = (t: number) => {
+  const c1 = 2.1;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+};
+const easeInOutQuart = (t: number) => (t < 0.5 ? 8 * t ** 4 : 1 - Math.pow(-2 * t + 2, 4) / 2);
+const ringLat = (i: number) => -Math.PI / 2 + ((i + 0.5) / RINGS) * Math.PI;
 
 function buildDots(): Dot[] {
   const dots: Dot[] = [];
   for (let i = 0; i < RINGS; i++) {
-    const lat = -Math.PI / 2 + ((i + 0.5) / RINGS) * Math.PI;
+    const lat = ringLat(i);
     const count = Math.max(4, Math.round(PER_RING * Math.cos(lat)));
     for (let j = 0; j < count; j++) {
-      const lon = (j / count) * Math.PI * 2 + (i % 2) * (Math.PI / count);
+      const lon = (j / count) * TAU + (i % 2) * (Math.PI / count);
       dots.push({
         p: [Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)],
         s: Math.sin(lat),
         lat,
         lon,
+        ring: i,
         tool: -1,
       });
     }
@@ -145,25 +181,79 @@ function buildDots(): Dot[] {
   return dots;
 }
 
+/** Rings wide enough to read as a dial: |latitude| under about 58°. */
+const DIAL_RINGS = Array.from({ length: RINGS }, (_, i) => i).filter((i) => Math.cos(ringLat(i)) > 0.53);
+
+interface Timing {
+  reorient: number;
+  select: number;
+  ticks: number;
+  tick: number;
+  release: number;
+  strength: number;
+  sound: boolean;
+}
+
+const TIMING: Record<"think" | "idle", Timing> = {
+  think: { reorient: 0.36, select: 0.18, ticks: 12, tick: 0.085, release: 0.2, strength: 1, sound: true },
+  idle: { reorient: 1.3, select: 0.7, ticks: 12, tick: 0.3, release: 0.8, strength: 0.7, sound: false },
+};
+
+const cycleLength = (t: Timing) => t.reorient + t.select + t.ticks * t.tick + t.release;
+
+interface Cycle {
+  start: number;
+  from: Q;
+  to: Q;
+  axis: V3;
+  rings: [number, number];
+  head: number;
+  turned: number;
+  clicks: number;
+  timing: Timing;
+}
+
+/** A diagonal axis, well away from the previous one, so the rings read as tilted ellipses. */
+function pickAxis(prev: V3 | null): V3 {
+  let a: V3 = [0, 1, 0];
+  for (let n = 0; n < 16; n++) {
+    const polar = ((48 + Math.random() * 28) * Math.PI) / 180;
+    const az = ((Math.floor(Math.random() * 4) * 90 + 22 + Math.random() * 46) * Math.PI) / 180;
+    a = [Math.sin(polar) * Math.cos(az), Math.sin(polar) * Math.sin(az), Math.cos(polar)];
+    if (!prev || Math.abs(dot3(a, prev)) < 0.72) break;
+  }
+  return a;
+}
+
+/** Two parallel rings with clear space between them. */
+function pickRings(): [number, number] {
+  const gap = 3 + Math.floor(Math.random() * 3);
+  const options = DIAL_RINGS.filter((i) => DIAL_RINGS.includes(i + gap));
+  const a = options[Math.floor(Math.random() * options.length)] ?? DIAL_RINGS[0];
+  return [a, a + gap];
+}
+
 class OrbEngine {
   readonly dots = buildDots();
   mode: OrbMode = "idle";
-  private q: Q = qNorm(qMul(qAxis([1, 0, 0], 0.42), qAxis([0, 0, 1], -0.18)));
-  private omega: V3 = [0, 0.22, 0];
+  private pal: Palette = PALETTES.light;
+  private q: Q = qNorm(qMul(qBetween(Y, norm3([-0.55, 0.62, 0.56])), qAxis(Y, 0.4)));
+  private qBase: Q = this.q;
   private t = 0;
   private last = 0;
   private amp = 0;
   private ampTarget = 0;
-  private thinkAxis: V3 = [0, 1, 0];
-  private thinkUntil = 0;
-  private thinkFlip = 0;
+  private cycle: Cycle | null = null;
+  private ringAngle = new Float64Array(RINGS);
+  private sel = 0;
+  private tickAt = -10;
   private pulseAt = -10;
-  private wave = -1.2;
   private space: SpaceData | null = null;
   private spaceStart = 0;
   private spaceM = 0;
   private gateAt = Infinity;
   private reduced = false;
+  private layer: HTMLCanvasElement | null = null;
   focusId: string | null = null;
   hoverId: string | null = null;
   projected: Projected[] = [];
@@ -173,9 +263,14 @@ class OrbEngine {
       this.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
+  setTheme(theme: OrbTheme) {
+    this.pal = PALETTES[theme];
+  }
+
   setMode(mode: OrbMode) {
     if (mode === this.mode) return;
-    if (mode === "think") this.thinkUntil = 0;
+    if (mode === "think" || mode === "idle") this.cycle = null;
+    if (mode === "listen") this.qBase = this.q;
     if (mode === "space") this.spaceStart = this.t;
     this.mode = mode;
   }
@@ -217,85 +312,131 @@ class OrbEngine {
     this.gateAt = this.t;
   }
 
+  private newCycle(timing: Timing): Cycle {
+    const axis = pickAxis(this.cycle?.axis ?? null);
+    const to = qNorm(qMul(qBetween(Y, axis), qAxis(Y, Math.random() * TAU)));
+    return { start: this.t, from: this.q, to, axis, rings: pickRings(), head: Math.random() * TAU, turned: 0, clicks: 0, timing };
+  }
+
+  /** The dial: reorient, select two rings, tick them round once, release. */
+  private runCycle(): number {
+    if (this.mode !== "think" && this.mode !== "idle") return 0;
+    const timing = this.reduced ? { ...TIMING.idle, sound: false } : TIMING[this.mode];
+    if (!this.cycle || this.t - this.cycle.start > cycleLength(this.cycle.timing)) this.cycle = this.newCycle(timing);
+    const c = this.cycle;
+    const tm = c.timing;
+    const e = this.t - c.start;
+
+    this.q = qSlerp(c.from, c.to, easeInOutQuart(clamp01(e / tm.reorient)));
+
+    const e1 = e - tm.reorient;
+    const dial = tm.ticks * tm.tick;
+    let sel = 0;
+    if (e1 > 0) {
+      if (e1 < tm.select) sel = ease(e1 / tm.select);
+      else if (e1 < tm.select + dial) sel = 1;
+      else sel = 1 - ease(clamp01((e1 - tm.select - dial) / tm.release));
+    }
+
+    const e2 = e1 - tm.select;
+    if (e2 > 0) {
+      const n = Math.floor(e2 / tm.tick);
+      let angle = TAU;
+      if (n < tm.ticks) {
+        const local = clamp01((e2 - n * tm.tick) / (tm.tick * 0.55));
+        angle = ((n + easeOutBack(local)) / tm.ticks) * TAU;
+      }
+      const delta = angle - c.turned;
+      c.turned = angle;
+      for (const r of c.rings) this.ringAngle[r] = (this.ringAngle[r] + delta) % TAU;
+      const started = Math.min(tm.ticks, n + 1);
+      if (started > c.clicks) {
+        c.clicks = started;
+        this.tickAt = this.t;
+        if (tm.sound) click(started === tm.ticks ? 1.25 : 1);
+      }
+    }
+    return sel * tm.strength;
+  }
+
   private tick(now: number) {
     if (now === this.last) return;
     const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 0.016;
     this.last = now;
-    const slow = this.reduced ? 0.35 : 1;
     this.t += dt;
     const t = this.t;
 
     const up = this.ampTarget > this.amp;
     this.amp += (this.ampTarget - this.amp) * (1 - Math.exp(-dt * (up ? 22 : 6)));
 
-    let axis: V3 = norm3([0.32 * Math.sin(t * 0.11), 1, 0.28 * Math.cos(t * 0.07)]);
-    let speed = 0.24;
-    if (this.mode === "listen") speed = 0.3 + 0.9 * this.amp;
-    if (this.mode === "think") {
-      if (t > this.thinkUntil) {
-        // Alternate between near-vertical and near-horizontal axes, like a gyroscope.
-        this.thinkFlip++;
-        const a = Math.random() * Math.PI * 2;
-        const tilt = 0.25 + Math.random() * 0.35;
-        this.thinkAxis = this.thinkFlip % 2
-          ? norm3([Math.cos(a), tilt * (Math.random() < 0.5 ? -1 : 1), Math.sin(a)])
-          : norm3([tilt * Math.cos(a), 1, tilt * Math.sin(a)]);
-        this.thinkUntil = t + 1.25 + Math.random() * 0.6;
-      }
-      axis = this.thinkAxis;
-      speed = 1.55;
-    }
-    const target: V3 = [axis[0] * speed * slow, axis[1] * speed * slow, axis[2] * speed * slow];
-    const k = 1 - Math.exp(-dt * (this.mode === "think" ? 3.2 : 2));
-    this.omega = mix(this.omega, target, k);
-
+    let selTarget = 0;
     if (this.mode === "space" && this.space) {
       // Turn the classroom vector to face the viewer, then orbit slowly around it.
       const front = norm3([-0.46, 0.3, 0.84]);
       const align = qBetween(this.space.user, front);
-      const spin = qAxis(front, (t - this.spaceStart) * 0.12 * slow);
-      const goal = qMul(spin, align);
-      this.q = qSlerp(this.q, goal, 1 - Math.exp(-dt * 1.6));
+      const spin = qAxis(front, (t - this.spaceStart) * (this.reduced ? 0.04 : 0.12));
+      this.q = qSlerp(this.q, qMul(spin, align), 1 - Math.exp(-dt * 1.6));
       this.spaceM = Math.min(1, this.spaceM + dt / 2.2);
     } else {
-      const w = len3(this.omega);
-      if (w > 1e-5) this.q = qNorm(qMul(qAxis(norm3(this.omega), w * dt), this.q));
       this.spaceM = Math.max(0, this.spaceM - dt / 0.9);
+      if (this.mode === "listen") {
+        // Held still on its axis; only a slight sway so it never looks frozen.
+        const sway = qMul(qAxis(Y, 0.06 * Math.sin(t * 0.5)), qAxis([1, 0, 0], 0.04 * Math.sin(t * 0.37)));
+        this.q = qSlerp(this.q, qMul(sway, this.qBase), 1 - Math.exp(-dt * 4));
+      } else {
+        selTarget = this.runCycle();
+      }
     }
+    const follow = this.mode === "think" || this.mode === "idle" ? 1 : 1 - Math.exp(-dt * 10);
+    this.sel += (selTarget - this.sel) * follow;
+  }
 
-    const period = this.mode === "think" ? 1.15 : 5.5;
-    this.wave = ((t / period) % 1) * 2.6 - 1.3;
+  private getLayer(w: number, h: number): HTMLCanvasElement | null {
+    if (typeof document === "undefined") return null;
+    if (!this.layer) this.layer = document.createElement("canvas");
+    if (this.layer.width !== w || this.layer.height !== h) {
+      this.layer.width = w;
+      this.layer.height = h;
+    }
+    return this.layer;
   }
 
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, now: number) {
     this.tick(now);
+    const pal = this.pal;
     const t = this.t;
     const amp = this.amp;
+    const sel = this.sel;
     const m = ease(this.spaceM);
     const cx = w / 2;
     const cy = h / 2;
-    const R = Math.min(w, h) * 0.34 * (1 + 0.05 * amp + 0.012 * Math.sin(t * 1.4)) * (1 + 0.08 * m);
+    const R = Math.min(w, h) * 0.34 * (1 + 0.05 * amp + 0.01 * Math.sin(t * 1.4)) * (1 + 0.08 * m);
     const D = 3.4;
+    const dpr = ctx.canvas.width / w || 1;
 
     ctx.clearRect(0, 0, w, h);
 
-    // Soft bloom behind the sphere.
+    // Soft bloom behind the sphere and a faint fill inside it.
     const glow = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.75);
-    glow.addColorStop(0, rgba(ACCENT, 0.11 + 0.14 * amp - 0.05 * m));
-    glow.addColorStop(0.55, rgba(ACCENT, 0.035 + 0.04 * amp));
-    glow.addColorStop(1, rgba(ACCENT, 0));
+    glow.addColorStop(0, rgba(pal.accent, pal.glow + 0.14 * amp - 0.05 * m));
+    glow.addColorStop(0.55, rgba(pal.accent, pal.glow * 0.32 + 0.04 * amp));
+    glow.addColorStop(1, rgba(pal.accent, 0));
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
 
     const space = this.space;
+    const cyc = this.cycle;
     const pulseAge = t - this.pulseAt;
     const pulseW = pulseAge < 0.8 ? -1.3 + (pulseAge / 0.8) * 2.6 : 9;
     const ripple = (t * 0.9) % 1;
     const gateFade = clamp01((t - this.gateAt) / 0.9);
+    const pop = Math.exp(-(t - this.tickAt) / 0.05);
 
     type Item = { x: number; y: number; z: number; r: number; c: V3; a: number };
-    const items: Item[] = [];
+    const front: Item[] = [];
+    const soft: Item[] = [];
     const proj: Projected[] = [];
+    const useLayer = sel > 0.02 && m < 0.01;
 
     const project = (p: V3) => {
       const k = D / (D - p[2]);
@@ -303,43 +444,54 @@ class OrbEngine {
     };
 
     for (const d of this.dots) {
-      let p = d.p;
-      let isTool = false;
+      const turn = this.ringAngle[d.ring];
+      let p: V3 = d.p;
+      if (turn !== 0) {
+        const cl = Math.cos(d.lat);
+        p = [cl * Math.cos(d.lon + turn), d.s, cl * Math.sin(d.lon + turn)];
+      }
       let tool: SpaceTool | undefined;
       if (space && d.tool >= 0 && m > 0) {
         tool = space.tools[d.tool];
-        p = slerp3(d.p, tool.pos, m);
-        isTool = true;
+        p = slerp3(p, tool.pos, m);
       }
       // Voice ripple: bands travel from the equator to the poles.
       const disp = amp * 0.075 * (0.5 + 0.5 * Math.sin(d.lat * 7 - t * 7)) * (1 - m);
       const wp = qRotate(this.q, p);
       const rr = 1 + disp;
-      const v: V3 = [wp[0] * rr, wp[1] * rr, wp[2] * rr];
-      const { x, y, k } = project(v);
+      const { x, y, k } = project([wp[0] * rr, wp[1] * rr, wp[2] * rr]);
       const depth = (wp[2] + 1) / 2;
 
       let hl = 0;
-      if (this.mode === "listen") {
-        hl = amp * 1.5 * Math.exp(-(((Math.abs(d.s) - ripple) / 0.07) ** 2)) + 0.35 * Math.exp(-(((d.s - this.wave) / 0.07) ** 2));
-      } else {
-        hl = (this.mode === "think" ? 1 : 0.6) * Math.exp(-(((d.s - this.wave) / 0.075) ** 2));
-      }
+      if (this.mode === "listen") hl = amp * 1.5 * Math.exp(-(((Math.abs(d.s) - ripple) / 0.07) ** 2));
       hl += Math.exp(-(((d.s - pulseW) / 0.08) ** 2));
       hl = clamp01(hl) * (1 - m);
 
-      const base = R * 0.0165;
+      const base = R * 0.0165 * pal.size;
       let r = base * (0.42 + 0.72 * depth) * (1 + 0.9 * hl) * (1 + 0.25 * amp) * k;
       let a = 0.1 + 0.85 * Math.pow(depth, 1.5) + 0.35 * hl;
-      let c = mix(ACCENT, HOT, hl * 0.85);
+      let c = mix(pal.accent, pal.hi, hl * 0.85);
+
+      const chosen = sel > 0 && cyc !== null && (d.ring === cyc.rings[0] || d.ring === cyc.rings[1]);
+      if (chosen && cyc) {
+        // The dial hand: the leading dot is largest, the trail behind it tapers.
+        const behind = (((cyc.head - d.lon) % TAU) + TAU) % TAU;
+        const trail = Math.exp(-behind / 2.4);
+        r *= 1 + sel * (0.4 + 0.65 * trail) + pop * sel * 0.22;
+        c = mix(c, pal.hi, sel * (0.3 + 0.7 * trail));
+        a = Math.max(a, 0.35 + 0.65 * depth) * (1 - sel) + sel * (0.55 + 0.45 * Math.max(depth, trail));
+      } else if (sel > 0) {
+        a *= 1 - pal.fade * sel;
+        r *= 1 - 0.12 * sel;
+      }
 
       if (m > 0) {
-        if (isTool && tool) {
+        if (tool) {
           const top = tool.rank > 0 && tool.rank <= 3;
           const focus = tool.id === this.focusId || tool.id === this.hoverId;
           const gated = tool.gated ? gateFade : 0;
           r *= 1 + m * (top ? 1.5 : 0.75) + (focus ? 0.6 : 0);
-          c = mix(c, gated ? DIM : top || focus ? WHITE : ACCENT, m * (top || focus ? 0.9 : 0.15));
+          c = mix(c, gated ? pal.dim : top || focus ? pal.ink : pal.accent, m * (top || focus ? 0.9 : 0.15));
           a = a * (1 - 0.75 * gated) + (top ? 0.25 * m : 0);
           proj.push({ id: tool.id, x, y, depth });
         } else {
@@ -347,29 +499,53 @@ class OrbEngine {
           r *= 1 - 0.35 * m;
         }
       }
-      items.push({ x, y, z: wp[2], r, c, a: clamp01(a) });
+      const item = { x, y, z: wp[2], r, c, a: clamp01(a) };
+      if (useLayer && !chosen) soft.push(item);
+      else front.push(item);
     }
 
-    items.sort((p, q) => p.z - q.z);
-    for (const it of items) {
-      ctx.beginPath();
-      ctx.arc(it.x, it.y, Math.max(0.35, it.r), 0, Math.PI * 2);
-      ctx.fillStyle = rgba(it.c, it.a);
-      ctx.fill();
+    const paint = (g: CanvasRenderingContext2D, list: Item[]) => {
+      list.sort((p, q) => p.z - q.z);
+      for (const it of list) {
+        g.beginPath();
+        g.arc(it.x, it.y, Math.max(0.35, it.r), 0, TAU);
+        g.fillStyle = rgba(it.c, it.a);
+        g.fill();
+      }
+    };
+
+    if (soft.length) {
+      // Unselected dots go soft: drawn once on a layer, then blurred onto the canvas.
+      const layer = this.getLayer(ctx.canvas.width, ctx.canvas.height);
+      const lg = layer?.getContext("2d");
+      if (layer && lg) {
+        lg.setTransform(1, 0, 0, 1, 0, 0);
+        lg.clearRect(0, 0, layer.width, layer.height);
+        lg.setTransform(dpr, 0, 0, dpr, 0, 0);
+        paint(lg, soft);
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.filter = `blur(${(1.1 * sel * dpr).toFixed(2)}px)`;
+        ctx.drawImage(layer, 0, 0);
+        ctx.restore();
+      } else {
+        paint(ctx, soft);
+      }
     }
+    paint(ctx, front);
 
     this.projected = proj;
-    if (space && m > 0.02) this.drawSpace(ctx, space, project, R, m, t);
+    if (space && m > 0.02) this.drawSpace(ctx, space, project, m, t);
   }
 
   private drawSpace(
     ctx: CanvasRenderingContext2D,
     space: SpaceData,
     project: (p: V3) => { x: number; y: number; k: number },
-    R: number,
     m: number,
     t: number,
   ) {
+    const pal = this.pal;
     const user = qRotate(this.q, space.user);
     const o = project([0, 0, 0]);
     const u = project(user);
@@ -393,19 +569,21 @@ class OrbEngine {
       const vis = 0.35 + 0.65 * ((p[2] + 1) / 2);
       ctx.beginPath();
       ctx.arc(s.x, s.y, 0.9 * s.k, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(WHITE, 0.22 * m * vis);
+      ctx.fillStyle = rgba(pal.ink, 0.22 * m * vis);
       ctx.fill();
       if (s.x < ringEdge.x) ringEdge = { x: s.x, y: s.y, a: vis };
     }
-    ctx.font = '500 10px "Geist Mono Variable", ui-monospace, monospace';
-    ctx.textAlign = "right";
-    ctx.fillStyle = rgba([138, 143, 152], 0.8 * m * ringEdge.a);
-    ctx.fillText("cos θ = 0.71", ringEdge.x - 8, ringEdge.y + 3);
+    if (ringEdge.a > 0.55) {
+      ctx.font = '500 10px "Geist Mono Variable", ui-monospace, monospace';
+      ctx.textAlign = "right";
+      ctx.fillStyle = rgba(pal.label, 0.8 * m * ringEdge.a);
+      ctx.fillText("cos θ = 0.71", ringEdge.x - 8, ringEdge.y + 3);
+    }
 
     // Classroom vector: a ray from the centre to the surface.
     const ray = ctx.createLinearGradient(o.x, o.y, u.x, u.y);
-    ray.addColorStop(0, rgba(WHITE, 0));
-    ray.addColorStop(1, rgba(WHITE, 0.85 * m));
+    ray.addColorStop(0, rgba(pal.ink, 0));
+    ray.addColorStop(1, rgba(pal.ink, 0.85 * m));
     ctx.strokeStyle = ray;
     ctx.lineWidth = 1.25;
     ctx.beginPath();
@@ -429,7 +607,7 @@ class OrbEngine {
         if (s === 0) ctx.moveTo(sp.x, sp.y);
         else ctx.lineTo(sp.x, sp.y);
       }
-      ctx.strokeStyle = rgba(isFocus || tool.rank === 1 ? HOT : ACCENT, (isFocus ? 0.95 : 0.6) * m);
+      ctx.strokeStyle = rgba(isFocus || tool.rank === 1 ? pal.hi : pal.accent, (isFocus ? 0.95 : 0.6) * m);
       ctx.lineWidth = isFocus || tool.rank === 1 ? 1.5 : 1;
       ctx.stroke();
 
@@ -442,13 +620,13 @@ class OrbEngine {
           if (s === 0) ctx.moveTo(sp.x, sp.y);
           else ctx.lineTo(sp.x, sp.y);
         }
-        ctx.strokeStyle = rgba(HOT, 0.7 * local * m);
+        ctx.strokeStyle = rgba(pal.hi, 0.7 * local * m);
         ctx.lineWidth = 1;
         ctx.stroke();
         const tp = project(p);
         const ray2 = ctx.createLinearGradient(o.x, o.y, tp.x, tp.y);
-        ray2.addColorStop(0, rgba(HOT, 0));
-        ray2.addColorStop(1, rgba(HOT, 0.55 * local * m));
+        ray2.addColorStop(0, rgba(pal.hi, 0));
+        ray2.addColorStop(1, rgba(pal.hi, 0.55 * local * m));
         ctx.strokeStyle = ray2;
         ctx.beginPath();
         ctx.moveTo(o.x, o.y);
@@ -458,7 +636,7 @@ class OrbEngine {
         const lp = project([mid[0] * 0.36, mid[1] * 0.36, mid[2] * 0.36]);
         const theta = Math.round(tool.theta);
         ctx.font = '500 10.5px "Geist Mono Variable", ui-monospace, monospace';
-        ctx.fillStyle = rgba(HOT, 0.85 * local * m);
+        ctx.fillStyle = rgba(pal.hi, 0.85 * local * m);
         ctx.textAlign = "center";
         ctx.fillText(`θ ${theta}°`, lp.x, lp.y);
       }
@@ -472,10 +650,10 @@ class OrbEngine {
         const dy = sp.y >= u.y ? 6 : -4;
         ctx.textAlign = right ? "left" : "right";
         ctx.font = '500 12px "Inter Variable", ui-sans-serif, system-ui';
-        ctx.fillStyle = rgba(WHITE, a);
+        ctx.fillStyle = rgba(pal.ink, a);
         ctx.fillText(tool.label, sp.x + dx, sp.y + dy);
         ctx.font = '500 10.5px "Geist Mono Variable", ui-monospace, monospace';
-        ctx.fillStyle = rgba([138, 143, 152], a);
+        ctx.fillStyle = rgba(pal.label, a);
         const tag = tool.rank > 0 ? `${String(tool.rank).padStart(2, "0")} · fit ${tool.fit.toFixed(2)}` : "held back";
         ctx.fillText(tag, sp.x + dx, sp.y + dy + 14);
       }
@@ -484,26 +662,25 @@ class OrbEngine {
     // The classroom itself.
     const pulse = 0.5 + 0.5 * Math.sin(t * 2.4);
     const halo = ctx.createRadialGradient(u.x, u.y, 0, u.x, u.y, 26 * u.k);
-    halo.addColorStop(0, rgba(WHITE, 0.32 * m));
-    halo.addColorStop(1, rgba(WHITE, 0));
+    halo.addColorStop(0, rgba(pal.ink, 0.32 * m));
+    halo.addColorStop(1, rgba(pal.ink, 0));
     ctx.fillStyle = halo;
     ctx.beginPath();
     ctx.arc(u.x, u.y, 26 * u.k, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
     ctx.arc(u.x, u.y, (9 + 5 * pulse) * u.k, 0, Math.PI * 2);
-    ctx.strokeStyle = rgba(WHITE, 0.35 * (1 - pulse) * m);
+    ctx.strokeStyle = rgba(pal.ink, 0.35 * (1 - pulse) * m);
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(u.x, u.y, 4.2 * u.k, 0, Math.PI * 2);
-    ctx.fillStyle = rgba(WHITE, m);
+    ctx.fillStyle = rgba(pal.ink, m);
     ctx.fill();
     ctx.font = '500 10.5px "Geist Mono Variable", ui-monospace, monospace';
-    ctx.fillStyle = rgba(WHITE, 0.9 * m);
+    ctx.fillStyle = rgba(pal.ink, 0.9 * m);
     ctx.textAlign = "center";
     ctx.fillText("YOUR CLASSROOM", u.x, u.y - 20 * u.k);
-    void R;
   }
 }
 

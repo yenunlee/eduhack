@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { About, Home, Method } from "./landing";
 import { Session } from "./session";
-import { NavPills, PillBar, Spinner } from "./ui";
+import { MoonIcon, NavPills, PillBar, SoundIcon, Spinner, SunIcon } from "./ui";
+import { setTheme, useSound, useTheme } from "@/lib/theme";
+import { primeAudio, setSound, soundOn } from "@/lib/sound";
 
 type Scene = "home" | "method" | "about" | "session";
 const PAGES: Scene[] = ["home", "method", "about"];
@@ -115,6 +117,21 @@ export function Experience() {
     busy.current = false;
   }, [scene, cardTo]);
 
+  // Browsers only start audio after a gesture: prime it on the first one.
+  useEffect(() => {
+    const prime = () => primeAudio();
+    const onKey = (e: KeyboardEvent) => {
+      primeAudio();
+      if ((e.key === "m" || e.key === "M") && !(e.target as HTMLElement | null)?.closest("input, textarea")) setSound(!soundOn());
+    };
+    window.addEventListener("pointerdown", prime);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", prime);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (scene === "session") return;
@@ -153,9 +170,36 @@ export function Experience() {
         {scene !== "session" && (
           <div className="pill-swap">
             <NavPills items={NAV} active={nav} onSelect={(n) => n !== PAGES.indexOf(scene) && cardTo(PAGES[n])} />
+            <PillTools />
           </div>
         )}
       </PillBar>
     </main>
+  );
+}
+
+function PillTools() {
+  const theme = useTheme();
+  const sound = useSound();
+  return (
+    <span className="pill-tools">
+      <button
+        className="pill-tool"
+        onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+        aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        title={theme === "dark" ? "Light mode" : "Dark mode"}
+      >
+        {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+      </button>
+      <button
+        className="pill-tool"
+        onClick={() => setSound(!sound)}
+        aria-pressed={sound}
+        aria-label={sound ? "Mute dial clicks" : "Unmute dial clicks"}
+        title={sound ? "Sound on (M)" : "Sound off (M)"}
+      >
+        <SoundIcon on={sound} />
+      </button>
+    </span>
   );
 }

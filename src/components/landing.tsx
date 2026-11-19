@@ -8,6 +8,7 @@ import { CATALOG } from "@/lib/catalog";
 import { DIMS } from "@/lib/dimensions";
 import { PROMPTS } from "@/lib/questions";
 import { REFERENCE_COUNT } from "@/lib/references";
+import { useTheme } from "@/lib/theme";
 
 const i = (n: number) => ({ "--i": n }) as CSSProperties;
 
@@ -72,6 +73,7 @@ const STEPS = [
 ];
 
 export function Method() {
+  const theme = useTheme();
   const [reads, setReads] = useState<string[]>(["", "", ""]);
   return (
     <section className="view method">
@@ -96,7 +98,7 @@ export function Method() {
               <div className="step-figure">
                 <Figure
                   play
-                  theme="dark"
+                  theme={theme}
                   intensity={0.6}
                   aria-label={label}
                   onRead={(text: string) =>
@@ -128,6 +130,7 @@ export function Method() {
 }
 
 export function About({ onBegin }: { onBegin: () => void }) {
+  const theme = useTheme();
   const stats: [string, string][] = [
     [String(PROMPTS.length), "Questions"],
     [String(DIMS.length), "Fit dimensions"],
@@ -171,7 +174,7 @@ export function About({ onBegin }: { onBegin: () => void }) {
           </div>
         </div>
         <div className="about-figure enter" style={i(2)}>
-          <Terrain play theme="dark" intensity={0.55} aria-label="A field of pillars that rise around the pointer" />
+          <Terrain play theme={theme} intensity={0.55} aria-label="A field of pillars that rise around the pointer" />
           <p className="about-caption mono">EduX Challenge · Track 2 · November 2026</p>
         </div>
       </div>

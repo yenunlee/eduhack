@@ -41,6 +41,8 @@
 | D-035 | Results show the recommended category, the three closest tools, the fit space as a sphere whose angular distances are the true ten-dimension angles, and the per-dimension comparison. Citations sit behind a small document icon that unfolds on hover or click. The catalogue and scores are labelled illustrative. | User, v2 brief |
 | D-036 | Visual direction: Linear-style dark tokens and type with OpenAI-style restraint. Page transitions copy the user’s concept recording (shrink to card, wipe up, placeholder, wipe in, grow). The orb copies the second reference (latitude-ring dot sphere, sweeping highlighted ring, tumbling axes). Hairline figures (MIT) illustrate the method. | User, v2 brief |
 | D-037 | For the hackathon build, PRD.md sections 1–2 and 4–6 are superseded by D-030 onward. Section 3 (research-backed rubric) remains input for the separately developed metric. | Follows D-030 |
+| D-038 | The orb thinks like a dial. It holds still on a diagonal axis. Two parallel rings with a gap between them keep their colour while the other dots fade and blur slightly. The two rings tick through one full turn with a synthesised click per step, then the sphere snaps to a new random orientation and picks two new rings. Listening holds the sphere still and lets the voice ripple through it. The landing orb runs a slower, silent version of the cycle. | User feedback on v2, reference video re-read |
+| D-039 | Light mode is the default theme. Dark (Linear-style) stays available from the toggle in the landing pill and is remembered per browser. Dial clicks can be muted from the pill or with M. | User feedback on v2 (“white mode … basic”, read as the default) |
 
 ## Prior direction to validate
 
