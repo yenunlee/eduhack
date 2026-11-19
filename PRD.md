@@ -1,5 +1,7 @@
 # EduX Challenge Track 2 — Product requirements
 
+> **Status (19 Nov 2026):** the build restarted as **Meno** (voice-first dialogue and fit space). `decision.md` D-030 to D-037 supersede §1–2 and §4–6 below. §3 remains research input for the separately developed evaluation metric.
+
 **Working title:** EduX Tool Finder  
 **Product:** A classroom EdTech catalog and evidence-based evaluation service  
 **Target:** Feature freeze at 21:00 UK time on Thursday 19 November 2026, an internal planning assumption. Submission on Friday 20 November. Official cutoff and format limits are unverified.  

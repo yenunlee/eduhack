@@ -1,42 +1,48 @@
-# EduX Tool Finder
+# Meno
 
-EduX helps teachers inspect evidence for classroom tools and request an evaluation for a specific age group, subject and task. The catalogue presents illustrated tool cards. Each report includes the recommendation, criterion findings, source inventory and review history.
+**Every classroom is a different question.** Meno is a voice-first way for teachers to find classroom technology that fits their class. Instead of a questionnaire, a six-question spoken dialogue (*Maieutic*) draws out how the class works. Each phrase lands on a ten-dimension fit space. Tools are ranked by the angle between the class and the tool, then weighted by evidence and filtered by safety gates.
 
-## Run locally
+Built for the EduX Challenge, Track 2. The catalogue and scores are illustrative. The fit metric is v0 and will be replaced by the separately developed evaluation metric.
 
-Use Node.js 22.13 or newer.
+## Run
+
+Use Node.js 22 or newer and Chrome or Edge, which provide speech recognition.
 
 ```sh
-npm ci
-npx playwright install chromium
+npm install
 npm run dev
 ```
 
-The dev command starts Next.js and the evaluation worker. Open the address printed by Next.js. With Google Chrome already installed, you can instead set `EDUX_BROWSER_CHANNEL=chrome` in `.env.local`. The first run creates the SQLite database and local demonstration accounts. Copy settings from `.env.example` when you need to override the defaults.
+Open the printed address and allow the microphone. Without speech recognition (Firefox) or microphone access, the dialogue switches to typing.
 
-## Evaluate a tool
+## Demo controls
 
-1. Open **Submit a tool** and continue as the demo teacher. Enter the tool’s public URL, subject, age group and classroom task. Optional TXT, Markdown and PDF attachments are private. Original uploads expire after 30 days and can be deleted from the report.
-2. Submit the form to start the worker. The private report updates as the run moves from queued to running and returns its findings. Open a criterion for the observed result or expand **Source inventory** to inspect the retrieved evidence. Reopen the report later in **My reports** using the same account.
-3. To try the live simulation adapter, use [PhET Balancing Act](https://phet.colorado.edu/en/simulations/balancing-act), ages 12–14, physics, predicting how mass and distance affect balance. This adapter retrieves official sources and runs a scoped, isolated browser check. The three illustrative catalogue profiles have labelled example baselines.
-4. **Account** lets you switch local demo roles. The assigned reviewer can add firsthand observations and produce a new revision. The moderator can independently approve a listing, decline it, or request a separate public-only baseline after approval.
+| Where | Control | Action |
+| --- | --- | --- |
+| Landing | ← / → or the pill | Move between Meno, Method and About |
+| Landing | `?demo` in the URL | Begin the dialogue with the scripted autopilot |
+| Dialogue | Pause speaking | Moves on after a short countdown |
+| Dialogue | `Enter` or **Next** | Moves on now |
+| Dialogue | `D` or **Demo** | Toggles the autopilot (a Year 9 physics teacher) |
+| Dialogue | `T` or **Type** | Switches between speaking and typing |
+| Anywhere in the session | `Esc` | Returns to the landing page |
+| Results | Hover a tool or a dot | Links the list, the sphere and the dimension bars |
+| Results | Document icon | Opens the references |
 
-Evaluations currently run with deterministic rules. They use operator-approved public sources, supported uploads and approved task checks. New domains awaiting approval still receive an evaluation using available evidence. Missing evidence leaves a criterion unknown. Set additional reviewed hostnames in `EDUX_ALLOWED_HOSTS`. A model API key is unnecessary for this mode.
+## How it works
 
-## Interface
+- `src/components/experience.tsx` is the stage. It runs the page transitions: the page shrinks into a card, wipes up to a placeholder, the next page wipes in from below, and the card grows back.
+- `src/components/orb/engine.ts` draws the orb, a latitude-ring dot sphere shared by every view. Voice loudness drives it. In results it becomes the fit space, where each tool sits at its true angle θ from the classroom.
+- `src/lib/interpret.ts` reads answers deterministically, using phrases, negation and the framing of each question.
+- `src/lib/match.ts` computes fit = cos θ × evidence weight × context, applies the age and generative-AI gates, and projects the space to 3-D.
+- `src/lib/references.ts` lists the papers behind each dimension, the metric and the gates.
+- The figures on the Method and About pages are from [Hairline](https://github.com/lucasmarkes/hairline) (MIT).
 
-The English interface uses bundled Inter, shared light and dark colour tokens, and the media-card patterns in the supplied Malo visual guide. Appearance follows the system by default and can be overridden in the footer. Motion respects the reduced-motion preference.
-
-## Verification
+## Verify
 
 ```sh
 npm run typecheck
 npm run lint
 npm test
 npm run build
-npm run test:e2e
 ```
-
-Playwright launches an isolated test database, web server and worker on port 3115. To use installed Google Chrome, run `EDUX_TEST_BROWSER=chrome npm run test:e2e`.
-
-For a production-mode local run, use `npm run build` followed by `npm start`. For hosting, use persistent storage, HTTPS and a fresh hosted database with the environment settings in `.env.example`.

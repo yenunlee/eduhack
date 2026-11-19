@@ -1,4 +1,5 @@
-import { redirect } from "next/navigation";
-export default function Home() {
-  redirect("/tools");
+import { Experience } from "@/components/experience";
+
+export default function Page() {
+  return <Experience />;
 }

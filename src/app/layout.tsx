@@ -1,33 +1,23 @@
-import type { Metadata } from "next";
-import { WorkspaceProvider } from "@/components/workspace";
-import { Header, Footer } from "@/components/shell";
+import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter/wght.css";
-import "./theme.css";
-import "./catalogue.css";
-import "./workspace.css";
+import "@fontsource-variable/geist-mono/wght.css";
+import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "EduX · Tool Finder", template: "%s · EduX" },
+  title: "Meno · Every classroom is a different question",
   description:
-    "Find classroom tools and explore the evidence behind each evaluation.",
+    "Meno listens to how you teach, then finds the classroom technology that fits, with the research to show why.",
 };
-const initialiseAppearance =
-  "(function(){try{var m=localStorage.getItem('edux-appearance');if(m==='light'||m==='dark')document.documentElement.dataset.theme=m}catch(e){}})()";
-export default function Layout({ children }: { children: React.ReactNode }) {
+
+export const viewport: Viewport = {
+  themeColor: "#08090a",
+  colorScheme: "dark",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-GB" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: initialiseAppearance }} />
-      </head>
-      <body>
-        <WorkspaceProvider>
-          <Header />
-          <main id="main" className="page-sheet">
-            {children}
-          </main>
-          <Footer />
-        </WorkspaceProvider>
-      </body>
+    <html lang="en-GB" data-theme="dark" className="dark">
+      <body>{children}</body>
     </html>
   );
 }
