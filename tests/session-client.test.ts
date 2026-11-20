@@ -111,6 +111,29 @@ test("frontend explicit demo script completes and reopens the actual demo servic
   assert.equal(completed.profile?.followUps, 1);
 });
 
+test("Next in the scripted demo always advances, even after a half-typed or off-script answer", async () => {
+  const [{ InterviewService }, { DemoInterviewProvider }, { INTERVIEW_DEMO_ANSWERS, INTERVIEW_DEMO_FOLLOW_UP, demoAnswerFor }] = await Promise.all([
+    import("../src/server/interview/service"), import("../src/server/interview/demo-provider"), import("../src/lib/questions"),
+  ]);
+  const said = (r: InterviewResponse) => r.messages.filter((m) => m.role === "user").map((m) => m.content);
+  const service = new InterviewService({ providers: { demo: new DemoInterviewProvider() }, instructions: async () => "Fixture instructions" });
+  let state = checkedInterview(await service.handle({ action: "start", demo: true }));
+  const first = state.question!.text;
+  // The old Next sent whatever was in the box: a draft cut off mid-word repeats the same question.
+  state = checkedInterview(await service.handle({ action: "answer", sessionToken: state.sessionToken, answer: "I teach sci" }));
+  assert.equal(state.question!.text, first, "an off-script answer does not move the demo on");
+  assert.equal(demoAnswerFor(said(state)), INTERVIEW_DEMO_ANSWERS[0], "Next recovers with the first scripted answer");
+  const seen = new Set([first]);
+  while (!state.complete) {
+    state = checkedInterview(await service.handle({ action: "answer", sessionToken: state.sessionToken, answer: demoAnswerFor(said(state)) }));
+    if (state.question) seen.add(state.question.text);
+  }
+  assert.equal(seen.size, INTERVIEW_DEMO_ANSWERS.length, "every scripted question appears once");
+  assert.equal(state.outcome, "ready");
+  const reopened = checkedInterview(await service.handle({ action: "refine", sessionToken: state.sessionToken }));
+  assert.equal(demoAnswerFor(said(reopened)), INTERVIEW_DEMO_FOLLOW_UP);
+});
+
 test("refresh keeps demo mode until an explicit live start replaces it", async (t) => {
   const savedAt = Date.now();
   const demoSession = { version: 1, savedAt, response: { ...response(), provider: "demo" }, refining: true, draft: "Sample draft", topK: 5 };

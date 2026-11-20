@@ -90,3 +90,12 @@ export function demoStep(answers: readonly string[]): number {
   for (const a of answers) if (step < INTERVIEW_DEMO_ANSWERS.length && a.trim() === INTERVIEW_DEMO_ANSWERS[step]) step++;
   return step;
 }
+
+/**
+ * The answer the scripted demo needs next: the next of the four, then the follow-up. The demo only
+ * advances on its own words, so Next and the autopilot always send this, never a half-typed draft (D-061).
+ */
+export function demoAnswerFor(answers: readonly string[]): string {
+  const step = demoStep(answers);
+  return step < INTERVIEW_DEMO_ANSWERS.length ? INTERVIEW_DEMO_ANSWERS[step] : INTERVIEW_DEMO_FOLLOW_UP;
+}

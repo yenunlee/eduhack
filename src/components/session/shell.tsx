@@ -12,7 +12,7 @@ import type { Profile, Signal } from "@/lib/interpret";
 import type { InterviewRequest, InterviewResponse } from "@/lib/interview-contract";
 import { claimsFor, type Claim } from "@/lib/heard";
 import type { MatchResult } from "@/lib/match";
-import { INTERVIEW_DEMO_ANSWERS, INTERVIEW_DEMO_FOLLOW_UP, demoStep } from "@/lib/questions";
+import { INTERVIEW_DEMO_ANSWERS, demoAnswerFor, demoStep } from "@/lib/questions";
 import { DIMENSIONS } from "@/lib/dimensions";
 import { useVoice, type VoiceStatus } from "@/lib/voice";
 import type { CategoryId } from "@/lib/catalog";
@@ -108,8 +108,11 @@ export function SessionShell({ children }: { children: ReactNode }) {
   const [failing, setFailing] = useState<Phase | null>(null);
   const typingRef = useRef(false);
   const busy = pending !== null || searching;
+  // One recogniser for the whole dialogue (D-061). Restarting Chrome's speech recognition between
+  // questions could leave the next question deaf, so it keeps running while Meno thinks: words heard
+  // in flight are ignored below, and clearVoice drops them when the next question arrives.
   const voice = useVoice({
-    enabled: ready && Boolean(response?.question) && speaking(phase) && !auto && !busy && !error && !typing,
+    enabled: ready && speaking(phase) && !auto && !typing,
     onWords: (final, interim) => {
       if (!inFlight.current && !typingRef.current) setHeard({ final, interim });
     },
@@ -266,8 +269,13 @@ export function SessionShell({ children }: { children: ReactNode }) {
   }, [targetPath, settled, pending, navigate]);
 
   const commit = useCallback(() => {
+    const current = responseRef.current;
+    if (inFlight.current || !current?.question) return;
+    // The scripted demo only understands its own answers, so Next always sends the next scripted one.
+    if (demoRef.current) { void runInterview("answer", demoAnswerFor(answersIn(current))); return; }
     const answer = textRef.current.trim();
-    if (!answer || inFlight.current || !responseRef.current?.question) return;
+    // Nothing heard: open the text box instead of leaving Next doing nothing (D-061).
+    if (!answer) { setDraft(""); setTyping(true); setCountdown(null); return; }
     void runInterview("answer", answer);
   }, [runInterview]);
   const retry = useCallback(() => {
@@ -331,8 +339,7 @@ export function SessionShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!demo || !auto || !settled || !response?.question || busy || error) return;
-    const step = demoStep(answersIn(response));
-    const script = step < INTERVIEW_DEMO_ANSWERS.length ? INTERVIEW_DEMO_ANSWERS[step] : INTERVIEW_DEMO_FOLLOW_UP;
+    const script = demoAnswerFor(answersIn(response));
     const words = script.split(" ");
     const timers = words.map((_, n) => window.setTimeout(() => {
       const next = words.slice(0, n + 1).join(" ");
@@ -415,7 +422,7 @@ export function SessionShell({ children }: { children: ReactNode }) {
           <button type="button" className="pill-btn" disabled={busy} onClick={startLive}>Start live dialogue</button>
         </div>}
         {stage.pillSlot && createPortal(<SessionPill key={phase} phase={phase} status={voice.status} auto={auto} demo={demo}
-          busy={busy || blocking} hasResults={Boolean(result) && !unsupported} canSubmit={Boolean(text.trim()) && Boolean(response?.question)} error={Boolean(error)}
+          busy={busy || blocking} hasResults={Boolean(result) && !unsupported} canSubmit={Boolean(response?.question) && (demo || !isTyping || Boolean(text.trim()))} error={Boolean(error)}
           typing={isTyping} forcedTyping={forcedTyping} level={voice.level} onType={toggleTyping} onNext={commit}
           onAuto={onAuto} onHome={home} onRestart={restart} onTalk={onTalk} onToResults={onEvaluated} />, stage.pillSlot)}
       </section>
