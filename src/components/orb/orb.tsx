@@ -30,23 +30,35 @@ export function Orb({ className, interactive, onHover, label = "Meno orb" }: Orb
     let w = 0;
     let h = 0;
     let dpr = 1;
+    let last = 0;
+    const paint = (now: number) => {
+      if (w > 0 && h > 0) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        orb.draw(ctx, w, h, now);
+      }
+    };
+    // Resizing a canvas clears it, and the observer runs after this frame's draw: while the
+    // slot animates its size, repaint at once (same timestamp, so the engine does not advance),
+    // or every frame of the transition shows an empty canvas.
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       dpr = Math.min(2, window.devicePixelRatio || 1);
       w = rect.width;
       h = rect.height;
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
+      const cw = Math.round(w * dpr);
+      const ch = Math.round(h * dpr);
+      if (canvas.width === cw && canvas.height === ch) return;
+      canvas.width = cw;
+      canvas.height = ch;
+      if (last) paint(last);
     };
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
     let raf = 0;
     const frame = (now: number) => {
-      if (w > 0 && h > 0) {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        orb.draw(ctx, w, h, now);
-      }
+      last = now;
+      paint(now);
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);

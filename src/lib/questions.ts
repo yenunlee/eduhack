@@ -57,3 +57,36 @@ export const DEMO_ANSWERS = [
   "A few have dyslexia, and two are still learning English, so reading-heavy tools lose them fast.",
   "Endless logins. And I don’t want an AI that just gives them the answers.",
 ];
+
+/**
+ * The follow-up round, opened from the evaluation when something is off. The hint shows what
+ * Meno heard, so the teacher has something to correct.
+ */
+export const FOLLOW_UP_PROMPTS = ["What did I get wrong?", "What else should I know?"];
+
+/** What the autopilot says if asked to talk it through (moves the demo class to retrieval practice). */
+export const DEMO_FOLLOW_UPS = [
+  "Close, but they're year eight. And it's less about experiments; I mostly need them to remember the key facts for the exam.",
+];
+
+/**
+ * Explicit scripted demo (D-056): four answers about a fictional class, each answering a question
+ * that follows on from the one before. The scripted provider quotes them as evidence, so they must
+ * stay word for word what the autopilot says.
+ */
+export const INTERVIEW_DEMO_ANSWERS = [
+  "I teach science to 12 to 14 year olds.",
+  "I want them to predict what will happen, then test their ideas themselves.",
+  "They should get a hint that nudges them along, not the answer.",
+  "We share a set of laptops, and it has to be free.",
+] as const;
+
+/** What the autopilot says when the teacher reopens the scripted demo with Talk it through. */
+export const INTERVIEW_DEMO_FOLLOW_UP = "Nothing big. Mostly I want them testing ideas for themselves.";
+
+/** How far through the script some answers are: scripted answers count in order, anything else is ignored. */
+export function demoStep(answers: readonly string[]): number {
+  let step = 0;
+  for (const a of answers) if (step < INTERVIEW_DEMO_ANSWERS.length && a.trim() === INTERVIEW_DEMO_ANSWERS[step]) step++;
+  return step;
+}

@@ -1,4 +1,5 @@
 import type { Vec } from "./dimensions";
+import type { ProductReview } from "./product-evaluation";
 
 /**
  * Illustrative catalogue. Tool names are real products; their fit vectors,
@@ -65,6 +66,14 @@ export interface Tool {
   setup: "light" | "heavy";
   cost: "free" | "freemium" | "paid";
   line: string;
+  /** Explicitly unknown facts override legacy display fields; never infer a pass. */
+  unknownAttributes?: ("ages" | "subjects" | "generativeAI" | "studentAccounts" | "setup" | "cost")[];
+  supportsSharedDevices?: boolean;
+  privacyApproved?: boolean;
+  /** Includes non-generative AI/adaptive decisions; independent of UI category. */
+  aiDecisionMaking?: boolean;
+  evaluation?: ProductReview;
+  dataStatus?: "illustrative" | "reviewed";
 }
 
 type Row = [
@@ -141,5 +150,7 @@ export const CATALOG: Tool[] = rows.map(
     setup,
     cost,
     line,
+    dataStatus: "illustrative",
+    aiDecisionMaking: generativeAI || category === "adaptive" || id === "lexia",
   }),
 );

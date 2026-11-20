@@ -1,44 +1,33 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import { Hub, Query, Sieve, Terrain } from "@lucasmarkes/hairline/react";
+import { Hub, Query, Sieve } from "@lucasmarkes/hairline/react";
 import { Orb } from "./orb/orb";
-import { Hud } from "./ui";
-import { CATALOG } from "@/lib/catalog";
+import { CtaButton, Hud } from "./ui";
 import { DIMS } from "@/lib/dimensions";
-import { PROMPTS } from "@/lib/questions";
-import { REFERENCE_COUNT } from "@/lib/references";
 import { useTheme } from "@/lib/theme";
 
 const i = (n: number) => ({ "--i": n }) as CSSProperties;
 
-export function Home({ onBegin, onMethod }: { onBegin: () => void; onMethod: () => void }) {
+export function Home({ onBegin }: { onBegin: () => void }) {
   return (
     <section className="view home">
-      <Hud label="Meno" counter="01 / 03" />
+      <Hud label="Meno" counter="01 / 03" tools />
       <div className="orb-slot">
         <Orb className="orb-canvas" />
       </div>
       <div className="hero">
-        <button className="announce enter exit" style={i(0)} onClick={onMethod}>
-          <span className="announce-tag">New</span>
-          Maieutic, the voice-first way to choose classroom tech
-          <span aria-hidden className="announce-arrow">→</span>
-        </button>
-        <h1 className="hero-title enter exit" style={i(1)}>
+        <h1 className="hero-title enter exit" style={i(0)}>
           Every classroom is a different question.
         </h1>
-        <p className="lede enter exit" style={i(2)}>
+        <p className="lede enter exit" style={i(1)}>
           Meno listens to how you teach, then finds the classroom technology that fits, with the research to show why.
         </p>
-        <div className="cta-row enter exit" style={i(3)}>
-          <button className="btn btn-primary" onClick={onBegin}>
+        <div className="cta-row enter exit" style={i(2)}>
+          <CtaButton variant="primary" onClick={onBegin}>
             <span className="rec-dot" aria-hidden />
             Begin a dialogue
-          </button>
-          <button className="btn btn-ghost" onClick={onMethod}>
-            How it works
-          </button>
+          </CtaButton>
         </div>
       </div>
     </section>
@@ -77,7 +66,7 @@ export function Method() {
   const [reads, setReads] = useState<string[]>(["", "", ""]);
   return (
     <section className="view method">
-      <Hud label="Method" counter="02 / 03" />
+      <Hud label="How to" counter="02 / 03" tools />
       <div className="method-inner">
         <header className="method-head">
           <p className="eyebrow enter" style={i(0)}>
@@ -123,59 +112,6 @@ export function Method() {
               </div>
             </article>
           ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function About({ onBegin }: { onBegin: () => void }) {
-  const theme = useTheme();
-  const stats: [string, string][] = [
-    [String(PROMPTS.length), "Questions"],
-    [String(DIMS.length), "Fit dimensions"],
-    [String(CATALOG.length), "Tools mapped"],
-    [String(REFERENCE_COUNT), "Papers cited"],
-  ];
-  return (
-    <section className="view about">
-      <Hud label="About" counter="03 / 03" />
-      <div className="about-grid">
-        <div className="about-copy">
-          <p className="eyebrow enter" style={i(0)}>
-            Meno Labs · London
-          </p>
-          <h2 className="section-title enter" style={i(1)}>
-            We started in the staffroom.
-          </h2>
-          <p className="body enter" style={i(2)}>
-            Meno Labs is a small team of former teachers and learning scientists. We watched colleagues choose classroom technology by star ratings and the loudest advert, then quietly abandon it a week later. So we built the tool we wanted: one that starts with your class, not a catalogue.
-          </p>
-          <blockquote className="quote enter" style={i(3)}>
-            <p>“How will you look for it, Socrates, when you do not know at all what it is?”</p>
-            <cite className="mono">Plato, Meno 80d</cite>
-          </blockquote>
-          <p className="body enter" style={i(4)}>
-            Most teachers know exactly what their class needs. They just don’t know what it’s called. Meno is named for that paradox, and Maieutic for Socrates’ answer to it: ask until the knowledge appears.
-          </p>
-          <dl className="stats enter" style={i(5)}>
-            {stats.map(([n, l]) => (
-              <div key={l}>
-                <dt className="mono">{l}</dt>
-                <dd>{n}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="enter" style={i(6)}>
-            <button className="btn btn-primary" onClick={onBegin}>
-              <span className="rec-dot" aria-hidden />
-              Begin a dialogue
-            </button>
-          </div>
-        </div>
-        <div className="about-figure enter" style={i(2)}>
-          <Terrain play theme={theme} intensity={0.55} aria-label="A field of pillars that rise around the pointer" />
-          <p className="about-caption mono">EduX Challenge · Track 2 · November 2026</p>
         </div>
       </div>
     </section>

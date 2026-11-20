@@ -1,6 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
+import { Logo } from "./logo";
+import { ProfileAvatar } from "./reviews/avatar";
+import { setSound } from "@/lib/sound";
+import { setTheme, useSound, useTheme } from "@/lib/theme";
 
 const GLYPHS = "··::..abcdefghijklmnopqrstuvwxyz";
 
@@ -43,13 +56,46 @@ export function Scramble({ text, className }: { text: string; className?: string
   );
 }
 
-/** Page chrome: label top-left, counter top-right. */
-export function Hud({ label, counter }: { label: string; counter: string }) {
+/** Page chrome: label top-left, counter top-right, with the theme and sound toggles beside the counter when `tools` is set, and the reviewer's avatar at the far right on every page. */
+export function Hud({ label, counter, tools }: { label: string; counter: string; tools?: boolean }) {
   return (
     <div className="hud">
-      <Scramble className="hud-label" text={label} />
-      <Scramble className="hud-counter" text={counter} />
+      <span className="hud-brand">
+        <Logo size={24} draw />
+        <Scramble className="hud-label" text={label} />
+      </span>
+      <div className="hud-right">
+        {tools && <HudTools />}
+        <Scramble className="hud-counter" text={counter} />
+        <ProfileAvatar className="hud-avatar" />
+      </div>
     </div>
+  );
+}
+
+function HudTools() {
+  const theme = useTheme();
+  const sound = useSound();
+  return (
+    <span className="hud-tools exit">
+      <button
+        className="hud-tool"
+        onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+        aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        title={theme === "dark" ? "Light mode" : "Dark mode"}
+      >
+        {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+      </button>
+      <button
+        className="hud-tool"
+        onClick={() => setSound(!sound)}
+        aria-pressed={sound}
+        aria-label={sound ? "Mute dial clicks" : "Unmute dial clicks"}
+        title={sound ? "Sound on (M)" : "Sound off (M)"}
+      >
+        <SoundIcon on={sound} />
+      </button>
+    </span>
   );
 }
 
@@ -197,5 +243,78 @@ export function SoundIcon({ on }: { on: boolean }) {
         <path d="M10.6 6.2l3.4 3.6M14 6.2l-3.4 3.6" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
       )}
     </svg>
+  );
+}
+
+/**
+ * A call-to-action with a little life: it leans toward the pointer (the label a touch more),
+ * presses in with a spring, and an ink ripple spreads from where it was pressed.
+ */
+export function CtaButton({
+  variant,
+  onClick,
+  children,
+}: {
+  variant: "primary" | "ghost";
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce), (hover: none)").matches) return;
+    let tx = 0;
+    let ty = 0;
+    let x = 0;
+    let y = 0;
+    let raf = 0;
+    const step = () => {
+      x += (tx - x) * 0.2;
+      y += (ty - y) * 0.2;
+      el.style.setProperty("--mx", `${x.toFixed(2)}px`);
+      el.style.setProperty("--my", `${y.toFixed(2)}px`);
+      raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.04 ? requestAnimationFrame(step) : 0;
+    };
+    const kick = () => {
+      if (!raf) raf = requestAnimationFrame(step);
+    };
+    const move = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      tx = ((e.clientX - r.left) / r.width - 0.5) * 10;
+      ty = ((e.clientY - r.top) / r.height - 0.5) * 7;
+      kick();
+    };
+    const leave = () => {
+      tx = 0;
+      ty = 0;
+      kick();
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerleave", leave);
+    return () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerleave", leave);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  const ripple = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    const dot = document.createElement("span");
+    const size = Math.max(r.width, r.height) * 2.2;
+    dot.className = "btn-ripple";
+    dot.style.width = dot.style.height = `${size}px`;
+    dot.style.left = `${e.clientX - r.left - size / 2}px`;
+    dot.style.top = `${e.clientY - r.top - size / 2}px`;
+    el.appendChild(dot);
+    dot.addEventListener("animationend", () => dot.remove());
+  };
+
+  return (
+    <button ref={ref} className={`btn btn-${variant} btn-live`} onClick={onClick} onPointerDown={ripple}>
+      <span className="btn-label">{children}</span>
+    </button>
   );
 }

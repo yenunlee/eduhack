@@ -1,5 +1,5 @@
 import { DIMS, type Dim, type Vec } from "./dimensions";
-import type { Subject } from "./catalog";
+import type { Subject, CategoryId } from "./catalog";
 import { PROMPTS } from "./questions";
 
 /**
@@ -32,7 +32,11 @@ export interface Signal {
 }
 
 export interface Profile {
+  /** Category inferred from the adaptive interview, when sufficiently supported. */
+  category?: CategoryId;
   vector: Vec;
+  /** Observed dimensions, including known zero; omitted means legacy full-vector compatibility. */
+  knownDimensions?: Dim[];
   ages: [number, number] | null;
   ageLabel: string | null;
   subject: { label: string; group: Subject } | null;
@@ -42,6 +46,8 @@ export interface Profile {
   signals: Signal[];
   quotes: string[];
   contextLabel: string;
+  /** How many follow-up rounds refined this reading. */
+  followUps: number;
 }
 
 interface DimRule {
@@ -341,8 +347,16 @@ export function readAnswer(answer: string, question: number): Signal[] {
   return [...out.values()];
 }
 
-/** Combine six answers into one classroom vector plus context and constraints. */
-export function buildProfile(answers: string[]): Profile {
+/**
+ * Follow-ups are corrections, said after the teacher has seen Meno's reading. They count for
+ * more than a first answer; what they say about the class, its subject, its size or AI replaces
+ * what was said before; and what they push back on is damped, not just nudged.
+ */
+export const FOLLOW_UP_WEIGHT = 1.6;
+const FOLLOW_UP_DAMP = 0.35;
+
+/** Combine six answers, and any follow-ups, into one classroom vector plus context and constraints. */
+export function buildProfile(answers: string[], followUps: string[] = []): Profile {
   const raw = DIMS.map(() => 0.1);
   const signals: Signal[] = [];
   let ages: Profile["ages"] = null;
@@ -384,6 +398,44 @@ export function buildProfile(answers: string[]): Profile {
 
   if (constraints.has("avoidAI")) constraints.delete("welcomeAI");
 
+  followUps.forEach((answer, r) => {
+    const q = PROMPTS.length + r; // past the six prompts: no lens, read as said
+    const t = normalise(answer);
+    const damped = new Set<Dim>();
+    for (const s of readAnswer(answer, q)) {
+      signals.push(s);
+      if (s.kind === "dim" && s.dim) {
+        const i = DIMS.indexOf(s.dim);
+        if (s.weight < 0 && !damped.has(s.dim)) {
+          damped.add(s.dim);
+          raw[i] = raw[i] * FOLLOW_UP_DAMP + s.weight;
+        } else if (s.weight > 0) {
+          raw[i] += s.weight * FOLLOW_UP_WEIGHT;
+          if (s.sentence) sentenceWeight.set(s.sentence, (sentenceWeight.get(s.sentence) ?? 0) + s.weight * FOLLOW_UP_WEIGHT);
+        }
+        const rule = DIM_RULES.find((x) => x.dim === s.dim && x.label === s.label);
+        if (rule?.need && s.weight > 0 && !needs.includes(s.label)) needs.push(s.label);
+      }
+      if (s.kind === "constraint" && s.constraint) {
+        // a change of mind on AI replaces the old stance; "I don't mind logins" lifts that one
+        if (s.constraint === "avoidAI") constraints.delete("welcomeAI");
+        if (s.constraint === "welcomeAI") constraints.delete("avoidAI");
+        const isAI = s.constraint === "avoidAI" || s.constraint === "welcomeAI";
+        if (!isAI && isNegated(t, s.at)) constraints.delete(s.constraint);
+        else constraints.add(s.constraint);
+      }
+    }
+    const a = readAges(t);
+    if (a) {
+      ages = a.ages;
+      ageLabel = a.label;
+    }
+    const sub = SUBJECTS.find((x) => x.re.test(t));
+    if (sub) subject = { label: sub.label, group: sub.group };
+    const m = new RegExp(String.raw`\b${NUM} (?:students|pupils|kids|children|learners)\b`).exec(t);
+    if (m) size = toNumber(m[1]);
+  });
+
   const max = Math.max(...raw.map(Math.abs), 1e-9);
   const vector = raw.map((x) => Math.round((x / max) * 1000) / 1000);
 
@@ -408,5 +460,6 @@ export function buildProfile(answers: string[]): Profile {
     signals,
     quotes,
     contextLabel,
+    followUps: followUps.length,
   };
 }

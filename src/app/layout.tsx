@@ -3,6 +3,7 @@ import "@fontsource-variable/inter/wght.css";
 import "@fontsource-variable/geist-mono/wght.css";
 import "./globals.css";
 import { THEME_BOOT } from "@/lib/theme-boot";
+import { Stage } from "@/components/stage";
 
 export const metadata: Metadata = {
   title: "Meno · Every classroom is a different question",
@@ -23,7 +24,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <Stage>{children}</Stage>
+      </body>
     </html>
   );
 }

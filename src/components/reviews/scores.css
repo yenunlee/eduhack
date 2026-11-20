@@ -1,0 +1,45 @@
+/* Two audiences, side by side: teachers (filled dot) and educators (ring). Used on the profile,
+   the educator queue and the results. */
+.aud-scores {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.aud {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.aud b {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.aud::before {
+  content: "";
+  align-self: center;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.aud[data-audience="educator"]::before {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--text-2);
+}
+
+.aud-count {
+  color: var(--text-4);
+}
+
+/* On a results row: under the tool's one-line description, above the technical tags. */
+.match-main .aud-scores {
+  margin-top: 4px;
+}

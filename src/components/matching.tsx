@@ -4,9 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Spinner } from "./ui";
 import type { Profile } from "@/lib/interpret";
 import type { MatchResult } from "@/lib/match";
-import { CATALOG } from "@/lib/catalog";
 import { DIMS } from "@/lib/dimensions";
-import { REFERENCE_COUNT } from "@/lib/references";
 
 const STEP_MS = 1050;
 
@@ -24,14 +22,13 @@ export function Matching({
   onGates: () => void;
   onDone: () => void;
 }) {
-  const heard = profile.signals.filter((s) => s.kind !== "context").length;
   const steps = [
-    `Reading ${profile.signals.length ? "six answers" : "your answers"}`,
-    `Mapping ${heard} phrases to ${DIMS.length} dimensions`,
-    `Projecting ${CATALOG.length} tools into fit space`,
-    `Holding back ${result.gated.length} at the age and AI gates`,
-    `Weighting by evidence across ${REFERENCE_COUNT} papers`,
-    `Ranking by cos θ`,
+    "Reading your classroom needs and context",
+    `Normalizing ${DIMS.length} need and capability dimensions`,
+    `Selecting ${result.category.name.toLowerCase()}`,
+    `Checking eligibility before shortlisting`,
+    `Keeping up to ${result.shortlist.topK} tools by compatibility`,
+    "Ordering the shortlist by product competitiveness",
   ];
   const total = steps.length * STEP_MS;
   const [step, setStep] = useState(0);

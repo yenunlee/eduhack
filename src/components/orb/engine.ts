@@ -69,9 +69,20 @@ interface Palette {
 }
 
 const PALETTES: Record<OrbTheme, Palette> = {
-  dark: { accent: [255, 106, 61], hi: [255, 222, 204], ink: [247, 248, 248], dim: [98, 102, 109], label: [138, 143, 152], glow: 0.11, fade: 0.5, size: 1 },
-  light: { accent: [255, 106, 61], hi: [222, 66, 14], ink: [17, 17, 19], dim: [196, 196, 202], label: [110, 110, 118], glow: 0.13, fade: 0.45, size: 1.14 },
+  dark: { accent: [255, 106, 61], hi: [255, 222, 204], ink: [247, 248, 248], dim: [98, 102, 109], label: [138, 143, 152], glow: 0.065, fade: 0.5, size: 1 },
+  light: { accent: [255, 106, 61], hi: [222, 66, 14], ink: [17, 17, 19], dim: [196, 196, 202], label: [110, 110, 118], glow: 0.07, fade: 0.45, size: 1.14 },
 };
+
+/** Bloom falloff, centre to the canvas's inscribed circle: [stop, share of the centre alpha]. */
+const GLOW_FALLOFF: [number, number][] = [
+  [0, 1],
+  [0.25, 0.86],
+  [0.45, 0.58],
+  [0.62, 0.3],
+  [0.78, 0.11],
+  [0.9, 0.03],
+  [1, 0],
+];
 
 // ---------- vector + quaternion helpers ----------
 const len3 = (v: V3) => Math.hypot(v[0], v[1], v[2]);
@@ -416,11 +427,11 @@ class OrbEngine {
 
     ctx.clearRect(0, 0, w, h);
 
-    // Soft bloom behind the sphere and a faint fill inside it.
-    const glow = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.75);
-    glow.addColorStop(0, rgba(pal.accent, pal.glow + 0.14 * amp - 0.05 * m));
-    glow.addColorStop(0.55, rgba(pal.accent, pal.glow * 0.32 + 0.04 * amp));
-    glow.addColorStop(1, rgba(pal.accent, 0));
+    // Soft bloom behind the sphere. It fades to nothing inside the canvas's inscribed circle,
+    // so the square canvas edge never shows, with a gaussian-like falloff.
+    const glowA = Math.max(0, pal.glow + 0.06 * amp - 0.03 * m);
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.min(w, h) * 0.5);
+    for (const [at, k] of GLOW_FALLOFF) glow.addColorStop(at, rgba(pal.accent, glowA * k));
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
 
@@ -535,7 +546,7 @@ class OrbEngine {
     paint(ctx, front);
 
     this.projected = proj;
-    if (space && m > 0.02) this.drawSpace(ctx, space, project, m, t);
+    if (space && m > 0.02) this.drawSpace(ctx, space, project, m, t, w, h);
   }
 
   private drawSpace(
@@ -544,6 +555,8 @@ class OrbEngine {
     project: (p: V3) => { x: number; y: number; k: number },
     m: number,
     t: number,
+    w: number,
+    h: number,
   ) {
     const pal = this.pal;
     const user = qRotate(this.q, space.user);
@@ -650,12 +663,21 @@ class OrbEngine {
         const dy = sp.y >= u.y ? 6 : -4;
         ctx.textAlign = right ? "left" : "right";
         ctx.font = '500 12px "Inter Variable", ui-sans-serif, system-ui';
+        const nameWidth = ctx.measureText(tool.label).width;
+        const tag = tool.rank > 0 ? `${String(tool.rank).padStart(2, "0")} · fit ${tool.fit.toFixed(2)}` : "held back";
+        ctx.font = '500 10.5px "Geist Mono Variable", ui-monospace, monospace';
+        const maxWidth = Math.max(1, w - 16);
+        const labelWidth = Math.min(maxWidth, Math.max(nameWidth, ctx.measureText(tag).width));
+        // Keep names readable when a projected point approaches a narrow canvas edge.
+        const x = right ? Math.max(8, Math.min(w - 8 - labelWidth, sp.x + dx))
+          : Math.max(8 + labelWidth, Math.min(w - 8, sp.x + dx));
+        const y = Math.max(18, Math.min(h - 22, sp.y + dy));
+        ctx.font = '500 12px "Inter Variable", ui-sans-serif, system-ui';
         ctx.fillStyle = rgba(pal.ink, a);
-        ctx.fillText(tool.label, sp.x + dx, sp.y + dy);
+        ctx.fillText(tool.label, x, y, maxWidth);
         ctx.font = '500 10.5px "Geist Mono Variable", ui-monospace, monospace';
         ctx.fillStyle = rgba(pal.label, a);
-        const tag = tool.rank > 0 ? `${String(tool.rank).padStart(2, "0")} · fit ${tool.fit.toFixed(2)}` : "held back";
-        ctx.fillText(tag, sp.x + dx, sp.y + dy + 14);
+        ctx.fillText(tag, x, y + 14, maxWidth);
       }
     });
 
