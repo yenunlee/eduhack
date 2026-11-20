@@ -1,8 +1,8 @@
 # Adaptive needs interview
 
-The live interview uses OpenAI's Responses API. It quantifies the educator's **needs and classroom context**, not product quality. It asks for the category/task first, then generates one follow-up from the most informative remaining uncertainty. It can finish as soon as the category, an evidenced need, eligibility context and practical restrictions are sufficient. `refine` updates the same interview with the current assessment as context.
+The live interview uses OpenAI's Responses API or Claude's Messages API (`INTERVIEW_PROVIDER`). It quantifies the educator's **needs and classroom context**, not product quality. It asks for the category/task first, then generates one follow-up from the most informative remaining uncertainty. It finishes only when the gates and the metric are sufficiently covered: category confirmed, ages, subject and every practical restriction (devices, accounts, cost, setup, generative AI, privacy) asked about or waived, and at least six of the ten dimensions known (two positive) with confidence of at least .5. After 14 answered turns the six-dimension floor is waived; the gates still apply. The server enforces this for live interviews (`readinessGap`); the scripted demo keeps its own short script. `refine` updates the same interview with the current assessment as context.
 
-The actual server instruction is [`agent.md`](../agent.md), version `meno-needs-v1.0.5`. `loadInterviewInstructions()` reads that fixed local file on every turn, rejects symlinks/non-files, bounds its size and checks the version header. The full text becomes Responses `instructions`; the prior server assessment is a developer message, and original user/assistant messages retain their roles. No browser input may supply a profile, transcript, prompt, model or upstream URL.
+The actual server instruction is [`agent.md`](../agent.md), version `meno-needs-v1.0.6`. `loadInterviewInstructions()` reads that fixed local file on every turn, rejects symlinks/non-files, bounds its size and checks the version header. The full text becomes Responses `instructions`; the prior server assessment is a developer message, and original user/assistant messages retain their roles. No browser input may supply a profile, transcript, prompt, model or upstream URL.
 
 ## Run configuration
 
@@ -25,7 +25,7 @@ The provider uses native fetch, `store:false`, a strict `text.format` JSON schem
   "configured": false,
   "model": "gpt-5.4-mini-2026-03-17",
   "demoAvailable": true,
-  "promptVersion": "meno-needs-v1.0.5",
+  "promptVersion": "meno-needs-v1.0.6",
   "limits": { "maxTurns": 20, "maxAnswerChars": 4000, "sessionTtlSeconds": 1800 }
 }
 ```

@@ -1,4 +1,4 @@
-export const PROMPT_VERSION = "meno-needs-v1.0.5";
+export const PROMPT_VERSION = "meno-needs-v1.0.6";
 export const LIMITS = Object.freeze({
   maxTurns: 20,
   maxAnswerChars: 4000,

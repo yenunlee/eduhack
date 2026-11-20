@@ -60,172 +60,238 @@
   button.mini { font: inherit; font-size: .82rem; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; margin: 2px 4px 2px 0; }
   button.mini:hover { border-color: var(--accent); }
   @media (max-width: 560px) { .dim { grid-template-columns: 22px 92px 1fr 38px; gap: 6px; } .result { grid-template-columns: 110px 1fr 50px; } }
+
+  details { margin: 14px 0; }
+  .metric { background: var(--accent-soft); border-radius: 8px; padding: 8px 14px; font-size: .92rem; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 700px) { .split { grid-template-columns: 1fr; } }
+  summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+  .steps { counter-reset: s; padding: 0; list-style: none; }
+  .steps li { counter-increment: s; position: relative; padding-left: 38px; margin: 12px 0; }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--bg); display: grid; place-items: center; font-weight: 700; font-size: .85rem; }
+  .formula { background: var(--accent-soft); border-radius: 8px; padding: 12px 16px; font: .9rem/1.7 var(--mono); overflow-x: auto; margin: 12px 0; }
 </style>
 </head>
 <body>
 <button class="theme" id="theme" aria-label="Toggle light or dark">Theme</button>
 <main>
   <p class="tag">Meno / EduX Challenge, Track 2</p>
-  <h1>How the Meno search engine works</h1>
-  <p class="lede">A teacher describes a class in conversation. Meno turns that into ten numbers, filters out tools that cannot work, shortlists the ones whose capabilities point the same way as the class's needs, then orders that shortlist by a separate evidence rubric. Nothing is blended into one magic score.</p>
+  <h1>How Meno finds the right tool</h1>
+  <p class="lede">A teacher describes a class in conversation. Meno turns it into ten numbers, removes tools that cannot work, shortlists the tools whose strengths point the same way as the class's needs, then orders that shortlist by evidence. Two separate scores, never blended.</p>
 
-  <div class="note"><strong>Read this first.</strong> The catalogue vectors, category weights, the 0.5 coverage threshold and the masking rule are all engineering proposals, not validated measurements. The product reviews are empty by default. Treat results as a transparent sorting aid, not a verdict on any product.</div>
-
-  <h2>1. The whole workflow</h2>
-  <svg viewBox="0 0 820 330" role="img" aria-label="Pipeline from interview to ranked shortlist">
+  <svg viewBox="0 0 820 110" role="img" aria-label="Pipeline: interview, needs profile, gates, compatibility, competitiveness">
     <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
-    <rect class="box" x="10" y="20" width="150" height="74" rx="10"/><text x="85" y="48" text-anchor="middle" font-weight="600">1. Interview</text><text class="muted" x="85" y="66" text-anchor="middle">spoken or typed</text><text class="muted" x="85" y="81" text-anchor="middle">Claude / OpenAI</text>
-    <rect class="hot" x="185" y="20" width="150" height="74" rx="10"/><text x="260" y="48" text-anchor="middle" font-weight="600">2. Needs profile</text><text class="muted" x="260" y="66" text-anchor="middle">10 values, 0 to 1</text><text class="muted" x="260" y="81" text-anchor="middle">or "unknown"</text>
-    <rect class="gate" x="360" y="20" width="150" height="74" rx="10"/><text x="435" y="48" text-anchor="middle" font-weight="600">3. Gates</text><text class="muted" x="435" y="66" text-anchor="middle">category, age, subject,</text><text class="muted" x="435" y="81" text-anchor="middle">cost, logins, AI, setup</text>
-    <rect class="hot" x="535" y="20" width="130" height="74" rx="10"/><text x="600" y="48" text-anchor="middle" font-weight="600">4. Stage 1</text><text class="muted" x="600" y="66" text-anchor="middle">masked cosine</text><text class="muted" x="600" y="81" text-anchor="middle">keep top 5</text>
-    <rect class="box" x="685" y="20" width="125" height="74" rx="10"/><text x="747" y="48" text-anchor="middle" font-weight="600">5. Stage 2</text><text class="muted" x="747" y="66" text-anchor="middle">evidence rubric</text><text class="muted" x="747" y="81" text-anchor="middle">re-orders only</text>
-    <path class="arrow" d="M160 57H183" marker-end="url(#a)"/><path class="arrow" d="M335 57H358" marker-end="url(#a)"/><path class="arrow" d="M510 57H533" marker-end="url(#a)"/><path class="arrow" d="M665 57H683" marker-end="url(#a)"/>
-
-    <text class="muted" x="10" y="140">What each step is made of</text>
-    <rect class="box" x="10" y="150" width="190" height="160" rx="10"/>
-    <text x="22" y="174" font-weight="600">Interview rules</text>
-    <text class="muted" x="22" y="194">First question: what task?</text>
-    <text class="muted" x="22" y="210">Then one adaptive follow-up</text>
-    <text class="muted" x="22" y="226">Every value needs an exact</text>
-    <text class="muted" x="22" y="242">quote from the teacher</text>
-    <text class="muted" x="22" y="258">Server rejects unquoted values</text>
-    <text class="muted" x="22" y="274">Ready when category, one need,</text>
-    <text class="muted" x="22" y="290">age or subject, constraints known</text>
-    <rect class="box" x="215" y="150" width="190" height="160" rx="10"/>
-    <text x="227" y="174" font-weight="600">Gate rules</text>
-    <text class="muted" x="227" y="194">Known violation = excluded</text>
-    <text class="muted" x="227" y="210">Unknown fact = kept, flagged</text>
-    <text class="muted" x="227" y="226">Age range must be fully inside</text>
-    <text class="muted" x="227" y="242">Chosen category is honoured,</text>
-    <text class="muted" x="227" y="258">never swapped for another</text>
-    <rect class="box" x="420" y="150" width="190" height="160" rx="10"/>
-    <text x="432" y="174" font-weight="600">Stage 1 maths</text>
-    <text class="muted" x="432" y="194">Mask to known, positive needs</text>
-    <text class="muted" x="432" y="210">Normalise both vectors</text>
-    <text class="muted" x="432" y="226">Dot product = compatibility</text>
-    <text class="muted" x="432" y="242">Ties broken by product id</text>
-    <text class="muted" x="432" y="258">Direction only, not adequacy</text>
-    <rect class="box" x="625" y="150" width="185" height="160" rx="10"/>
-    <text x="637" y="174" font-weight="600">Stage 2 maths</text>
-    <text class="muted" x="637" y="194">11 checks: Safety, Usability,</text>
-    <text class="muted" x="637" y="210">Learning; weights per category</text>
-    <text class="muted" x="637" y="226">Needs 50% weighted coverage</text>
-    <text class="muted" x="637" y="242">else score = unknown, last</text>
-    <text class="muted" x="637" y="258">Cannot change who is on</text>
-    <text class="muted" x="637" y="274">the shortlist</text>
+    <rect class="box" x="10" y="14" width="150" height="80" rx="10"/><text x="85" y="48" text-anchor="middle" font-weight="600">Interview</text><text class="muted" x="85" y="68" text-anchor="middle">spoken or typed</text>
+    <rect class="hot" x="185" y="14" width="150" height="80" rx="10"/><text x="260" y="48" text-anchor="middle" font-weight="600">Needs profile</text><text class="muted" x="260" y="68" text-anchor="middle">10 values, 0 to 1</text>
+    <rect class="gate" x="360" y="14" width="150" height="80" rx="10"/><text x="435" y="48" text-anchor="middle" font-weight="600">Gates</text><text class="muted" x="435" y="68" text-anchor="middle">remove what cannot work</text>
+    <rect class="hot" x="535" y="14" width="130" height="80" rx="10"/><text x="600" y="48" text-anchor="middle" font-weight="600">Compatibility</text><text class="muted" x="600" y="68" text-anchor="middle">keep the top 5</text>
+    <rect class="box" x="685" y="14" width="125" height="80" rx="10"/><text x="747" y="48" text-anchor="middle" font-weight="600">Competitiveness</text><text class="muted" x="747" y="68" text-anchor="middle">order the 5</text>
+    <path class="arrow" d="M160 54H183" marker-end="url(#a)"/><path class="arrow" d="M335 54H358" marker-end="url(#a)"/><path class="arrow" d="M510 54H533" marker-end="url(#a)"/><path class="arrow" d="M665 54H683" marker-end="url(#a)"/>
   </svg>
 
-  <h2>2. Where the numbers come from</h2>
-  <h3>The teacher's side: ten need dimensions</h3>
-  <p>The interview model fills in ten values. Each is an intensity from 0 to 1, or <em>unknown</em>. Unknown is never treated as zero or as a midpoint.</p>
+  <h2>1. Needs profile</h2>
+  <p class="metric"><strong>Metric:</strong> 10 intensities in [0,1], each with a confidence and verbatim quotes. <strong>Calculated by:</strong> the interview model, then checked by the server.</p>
+  <svg viewBox="0 0 820 150" role="img" aria-label="Transcript to model to validation to profile to readiness">
+    <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+    <rect class="box" x="8" y="20" width="130" height="90" rx="10"/><text x="73" y="52" text-anchor="middle" font-weight="600">Transcript</text><text class="muted" x="73" y="72" text-anchor="middle">teacher's words</text><text class="muted" x="73" y="88" text-anchor="middle">(untrusted)</text>
+    <rect class="hot" x="170" y="20" width="140" height="90" rx="10"/><text x="240" y="52" text-anchor="middle" font-weight="600">Model turn</text><text class="muted" x="240" y="72" text-anchor="middle">10 &times; value,</text><text class="muted" x="240" y="88" text-anchor="middle">confidence, quotes</text>
+    <rect class="gate" x="342" y="20" width="140" height="90" rx="10"/><text x="412" y="52" text-anchor="middle" font-weight="600">Server check</text><text class="muted" x="412" y="72" text-anchor="middle">every quote must be</text><text class="muted" x="412" y="88" text-anchor="middle">in the transcript</text>
+    <rect class="hot" x="514" y="20" width="140" height="90" rx="10"/><text x="584" y="52" text-anchor="middle" font-weight="600">Profile</text><text class="muted" x="584" y="72" text-anchor="middle">vector, known set,</text><text class="muted" x="584" y="88" text-anchor="middle">active set</text>
+    <rect class="box" x="686" y="20" width="126" height="90" rx="10"/><text x="749" y="52" text-anchor="middle" font-weight="600">Ready?</text><text class="muted" x="749" y="72" text-anchor="middle">no: ask one more</text><text class="muted" x="749" y="88" text-anchor="middle">yes: stop</text>
+    <path class="arrow" d="M138 65H168" marker-end="url(#b)"/><path class="arrow" d="M310 65H340" marker-end="url(#b)"/><path class="arrow" d="M482 65H512" marker-end="url(#b)"/><path class="arrow" d="M654 65H684" marker-end="url(#b)"/>
+    <path class="arrow" d="M749 110V134H240V112" marker-end="url(#b)"/><text class="muted" x="495" y="128" text-anchor="middle">not ready: next question goes back to the model</text>
+  </svg>
+
+  <h3>1a. What the model records, per dimension</h3>
+<pre>for dim in [practice, feedback, inquiry, adaptivity, collaboration,
+            play, insight, access, scaffold, creation]:
+    value       = 0 | .25 | .5 | .75 | 1 | null
+                  # none, secondary, useful, strong, essential, unknown
+    confidence  = .9 explicit | .6 inferred | &lt;.5 ambiguous
+                  # always 0 when value is null
+    evidence    = up to 3 exact quotes from the teacher</pre>
   <table>
-    <tr><th>Dimension</th><th>What the teacher needs</th></tr>
-    <tr><td><code>practice</code></td><td>Recall, spaced repetition, sustained practice</td></tr>
-    <tr><td><code>feedback</code></td><td>Informative feedback that helps correct or revise (not automatically the fastest)</td></tr>
-    <tr><td><code>inquiry</code></td><td>Predicting, investigating, changing variables, testing explanations</td></tr>
-    <tr><td><code>adaptivity</code></td><td>Different levels or pacing for different learners</td></tr>
-    <tr><td><code>collaboration</code></td><td>Peer discussion, joint reasoning, group work</td></tr>
-    <tr><td><code>play</code></td><td>Explicitly requested game mechanics (not generic "engagement")</td></tr>
-    <tr><td><code>insight</code></td><td>The <em>teacher</em> seeing who understands</td></tr>
-    <tr><td><code>access</code></td><td>Inclusive participation and chosen accessibility supports</td></tr>
-    <tr><td><code>scaffold</code></td><td>Hints, structure, manageable cognitive load</td></tr>
-    <tr><td><code>creation</code></td><td>Making, designing, coding or producing something for this task</td></tr>
+    <tr><th>Dimension</th><th>Counts as a need when the teacher says&hellip;</th><th>Does not count</th></tr>
+    <tr><td><code>practice</code></td><td>recall, spaced repetition, sustained practice</td><td>generic "learning"</td></tr>
+    <tr><td><code>feedback</code></td><td>learners should see errors and revise</td><td>"fast response" alone</td></tr>
+    <tr><td><code>inquiry</code></td><td>predict, investigate, change variables, test</td><td>"interactive" alone</td></tr>
+    <tr><td><code>adaptivity</code></td><td>different levels or pacing per learner</td><td>"explore"</td></tr>
+    <tr><td><code>collaboration</code></td><td>pairs, group reasoning, discussion</td><td>"shared laptops"</td></tr>
+    <tr><td><code>play</code></td><td>explicit game rules, points, challenges</td><td>"engagement"</td></tr>
+    <tr><td><code>insight</code></td><td>the <em>teacher</em> must see who understands</td><td>students understanding</td></tr>
+    <tr><td><code>access</code></td><td>named participation supports for this task</td><td>a diagnosis or identity</td></tr>
+    <tr><td><code>scaffold</code></td><td>hints, structure, step-by-step guidance</td><td>"explore"</td></tr>
+    <tr><td><code>creation</code></td><td>making, designing, coding an artefact</td><td>manipulating a variable</td></tr>
   </table>
-  <div class="card">
-    <strong>Intensity anchors:</strong> 0 = explicitly not needed &middot; .25 = secondary &middot; .5 = useful &middot; .75 = strong &middot; 1 = essential.<br>
-    <strong>Confidence</strong> (about .9 for explicit statements, .6 for a justified inference, under .5 if ambiguous) is stored beside each value as evidence metadata. It never multiplies the score.<br>
-    <strong>Evidence discipline:</strong> each value must carry up to three exact verbatim quotes from the teacher. The server checks every quote against the transcript and rejects the turn (then asks the model to repair it once) if a quote is missing or does not support the need. "Interactive physics simulation" sets only <code>inquiry</code>; the other nine stay unknown.
+
+  <h3>1b. Server check and derivation</h3>
+<pre>for each dimension d:
+    if d.value == null:  require d.confidence == 0 and d.evidence == []
+    else:                require d.confidence &gt; 0 and d.evidence != []
+    require every quote in d.evidence is an exact substring of a user message
+if any check fails: one repair attempt, then error      # nothing is guessed
+
+vector[i]  = d.value if d.value != null else 0          # placeholder, masked out in step 3
+known      = { d : d.value != null }                    # includes explicit zeros
+active     = { d in known : d.value &gt; 0 }               # the only dimensions step 3 uses</pre>
+
+  <h3>1c. When the interview stops</h3>
+  <div class="split">
+    <svg viewBox="0 0 400 190" role="img" aria-label="Two coverage areas must both be met">
+      <rect class="gate" x="10" y="10" width="185" height="170" rx="10"/><text x="102" y="36" text-anchor="middle" font-weight="600">A. Gates covered</text>
+      <text class="muted" x="24" y="62">category confirmed</text><text class="muted" x="24" y="82">learner ages</text><text class="muted" x="24" y="102">subject</text><text class="muted" x="24" y="122">devices &middot; accounts &middot; cost</text><text class="muted" x="24" y="142">setup &middot; generative AI</text><text class="muted" x="24" y="162">privacy</text>
+      <rect class="hot" x="205" y="10" width="185" height="170" rx="10"/><text x="297" y="36" text-anchor="middle" font-weight="600">B. Metric covered</text>
+      <text class="muted" x="219" y="68">&ge; 6 of 10 dimensions known</text><text class="muted" x="219" y="92">(positive or explicit zero)</text><text class="muted" x="219" y="122">&ge; 2 of them positive</text><text class="muted" x="219" y="152">each with confidence &ge; 0.5</text>
+    </svg>
+<pre>READY = A and B
+
+A: category_confidence &ge; 0.6
+   and ages and subject known
+   and all 6 restrictions asked or waived
+B: count(known with conf &ge; .5) &ge; 6
+   and count(value &gt; 0, conf &ge; .5) &ge; 2
+
+after 14 answers: B is waived, A still required
+limits: 20 turns, 4000 chars per answer</pre>
   </div>
-  <h3>The tool's side: capability vectors</h3>
-  <p>Each of the 41 catalogue tools has a hand-written ten-number vector in the same order. For example PhET is <code>[.2, .6, 1.0, .2, .5, .4, .3, .7, .5, .2]</code>. These are labelled "illustrative" throughout the app: they are placeholders, not measurements.</p>
 
-  <h2>3. Gates: who is allowed to compete</h2>
+  <h2>2. Gates</h2>
+  <p class="metric"><strong>Metric:</strong> a yes/no test per rule, using exact comparisons on the tool's catalogue facts. <strong>Calculated by:</strong> plain code, no model.</p>
+  <svg viewBox="0 0 820 130" role="img" aria-label="Each tool passes nine tests; any known violation removes it, unknown facts keep it flagged">
+    <defs><marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+    <rect class="box" x="8" y="30" width="120" height="60" rx="10"/><text x="68" y="64" text-anchor="middle" font-weight="600">One tool</text>
+    <rect class="gate" x="160" y="14" width="330" height="92" rx="10"/><text x="325" y="38" text-anchor="middle" font-weight="600">9 tests, each yes / no / unknown</text><text class="muted" x="325" y="60" text-anchor="middle">vector &middot; support &middot; age &middot; AI &middot; subject</text><text class="muted" x="325" y="80" text-anchor="middle">accounts &middot; setup &middot; cost &middot; devices &middot; privacy</text>
+    <rect class="hot" x="540" y="6" width="270" height="54" rx="10"/><text x="675" y="30" text-anchor="middle">no known violation: KEEP</text><text class="muted" x="675" y="52" text-anchor="middle" style="font-size:10.5px">unknown facts are kept and flagged</text>
+    <rect class="gate" x="540" y="68" width="270" height="48" rx="10"/><text x="675" y="98" text-anchor="middle">any known violation: REMOVE</text>
+    <path class="arrow" d="M128 60H158" marker-end="url(#c)"/><path class="arrow" d="M490 45L538 34" marker-end="url(#c)"/><path class="arrow" d="M490 75L538 90" marker-end="url(#c)"/>
+      </svg>
+<pre>for tool in catalogue:                      reasons = [ ]    unknowns = [ ]
+    if tool.vector is not 10 numbers in [0,1]:   reasons += invalidVector
+    elif masked(tool.vector, active) is all 0:   reasons += noActiveSupport
+
+    if teacher.ages given:
+        if tool.ages unknown:                        unknowns += ages
+        elif tool.lo &gt; teacher.lo or tool.hi &lt; teacher.hi:
+            reasons += age            # the tool must contain the whole range
+    if avoidAI      and tool.generativeAI:           reasons += generativeAI
+    if teacher.subject != "any"
+       and "any" not in tool.subjects
+       and teacher.subject not in tool.subjects:     reasons += subject
+    if fewLogins    and tool.accounts == "required": reasons += accounts
+    if quickSetup   and tool.setup    == "heavy":    reasons += setup
+    if lowCost      and tool.cost     == "paid":     reasons += cost
+                                    # freemium: unknown, kept
+    if sharedDevices and tool.sharedDevices == false: reasons += devices
+    if privacy      and tool.privacyApproved == false: reasons += privacy
+
+    if reasons: REMOVE tool (keep every reason)
+    else:       KEEP tool (flag every unknown)</pre>
   <table>
-    <tr><th>Teacher says</th><th>Excluded when</th></tr>
-    <tr><td>Learner ages</td><td>the product's age range does not contain the <em>whole</em> requested range</td></tr>
-    <tr><td>Subject</td><td>subject missing from the product, unless it supports "any"</td></tr>
-    <tr><td>No generative AI</td><td>product has generative AI</td></tr>
-    <tr><td>No student accounts</td><td>product requires them</td></tr>
-    <tr><td>Quick setup</td><td>heavy setup</td></tr>
-    <tr><td>Free</td><td>paid only</td></tr>
-    <tr><td>Shared devices / privacy</td><td>product explicitly fails them</td></tr>
-    <tr><td>(maths)</td><td>no declared capability on any active need (<code>noActiveSupport</code>)</td></tr>
+    <tr><th>Gate</th><th>Compares</th><th>Example</th></tr>
+    <tr><td><code>age</code></td><td>interval containment: tool.lo &le; teacher.lo and tool.hi &ge; teacher.hi</td><td>PhET [8,18] contains [12,14]: keep. Labster [14,19]: 14 &gt; 12, remove</td></tr>
+    <tr><td><code>subject</code></td><td>set membership</td><td>GeoGebra {maths} vs physics (science): remove</td></tr>
+    <tr><td><code>generativeAI</code></td><td>boolean</td><td>Khanmigo = true with avoidAI: remove</td></tr>
+    <tr><td><code>accounts</code></td><td>category: none / optional / required</td><td>Khan Academy = required with fewLogins: remove</td></tr>
+    <tr><td><code>setup</code></td><td>category: light / heavy</td><td>IXL = heavy with quickSetup: remove</td></tr>
+    <tr><td><code>cost</code></td><td>category: free / freemium / paid</td><td>Labster = paid with lowCost: remove</td></tr>
+    <tr><td><code>noActiveSupport</code></td><td>tool's values on the active needs are all 0</td><td>Quizlet inquiry = 0 with only inquiry active: remove</td></tr>
   </table>
-  <p>A <strong>known</strong> violation excludes. A <strong>missing</strong> fact does not: the product stays in, marked "unknown", because eligibility is never displayed as verified suitability. "Prefer free" is not "paid forbidden"; the interview asks which one it is.</p>
 
-  <h2>4. Stage 1: compatibility (masked cosine)</h2>
-  <ol>
-    <li><strong>Active set.</strong> Dimensions the teacher's need is <em>known</em> and <em>greater than zero</em>.</li>
-    <li><strong>Mask.</strong> Zero out every other dimension in both the teacher's vector and the product's vector, before any norms are computed.</li>
+  <h2>3. Compatibility</h2>
+  <ol class="steps">
+    <li><strong>Pick the active needs:</strong> the dimensions that are known and above zero.</li>
+    <li><strong>Mask:</strong> keep only those dimensions in both the teacher's vector and the tool's vector.</li>
     <li><strong>Normalise</strong> each masked vector to length 1.</li>
-    <li><strong>Compatibility</strong> = dot product of the two unit vectors.</li>
+    <li><strong>Multiply and add:</strong> the dot product of the two unit vectors is the compatibility, from 0 to 1.</li>
   </ol>
-  <pre>m&#7522; = 1 if dimension i is known AND teacher need u&#7522; &gt; 0, else 0
-u&prime; = m &times; u        p&prime; = m &times; p
-compatibility = (u&prime;/||u&prime;||) &middot; (p&prime;/||p&prime;||)</pre>
-  <div class="note">
-    <strong>What this does and does not mean.</strong> It measures <em>direction</em>, not how much capability a tool has. With one active need, every tool with any positive support on it scores exactly 1.0, however small. Proportional vectors also tie. It is not a percentage of requirements met, and not evidence of learning benefit. Equal dimension weights and the "strictly positive" rule are engineering policy.
-  </div>
-  <p>Within the chosen category, eligible tools are sorted by compatibility (then id) and the first <code>topK</code> (default 5, up to 20) form the shortlist.</p>
+  <div class="formula">active = known dimensions where need &gt; 0<br>u&prime; = u on active, 0 elsewhere &nbsp;&nbsp; p&prime; = p on active, 0 elsewhere<br>compatibility = (u&prime; / |u&prime;|) &middot; (p&prime; / |p&prime;|)</div>
+  <p>It measures direction: how closely the tool's strengths line up with what the class needs. Scaling either vector changes nothing. With a single need, every tool with any support for it scores 1.</p>
 
   <h3>Try it</h3>
-  <p>Tick the dimensions the teacher has stated, set their intensity, and watch the active mask and the scores of the simulation tools change. Unticked means <em>unknown</em>. A ticked dimension at 0 is a <em>known zero</em> and is also excluded from the maths.</p>
+  <p>Tick the needs the teacher has stated and set their intensity. Unticked means unknown; a ticked 0 is a known zero. Both are left out of the maths.</p>
   <div class="card" id="calc">
     <div>
       <button class="mini" data-preset="one">One need (inquiry)</button>
       <button class="mini" data-preset="three">Inquiry + feedback + access</button>
-      <button class="mini" data-preset="zero">Inquiry, with games known-zero</button>
+      <button class="mini" data-preset="zero">Inquiry, games known-zero</button>
       <button class="mini" data-preset="clear">Clear</button>
     </div>
     <div class="dims" id="dims"></div>
-    <p><strong>Active dimensions:</strong> <span id="active" class="mono"></span></p>
+    <p><strong>Active:</strong> <span id="active" class="mono"></span></p>
     <div id="results"></div>
-    <p class="muted" style="color:var(--muted);font-size:.85rem">Tools shown: the five catalogue simulations, ignoring other gates so you can see the maths. Vectors are the illustrative catalogue values.</p>
   </div>
 
-  <h2>5. Stage 2: product competitiveness</h2>
-  <p>Eleven checks, grouped as Safety (S1 learner data, S2 child safety, S3 harmful AI output, S4 fairness), Usability (U1 keyboard, U2 readable, U3 teacher set-up) and Learning (L1 fits objective, L2 helpful feedback, L3 evidence of impact, L4 thinking before answers). S3, S4 and L4 apply to AI tools only. Each category has its own proposed weights, for example simulations weight "fits the objective" at 5 and learner data at 2, while AI tutors weight harmful output and thinking-before-answers at 5.</p>
-  <pre>normalised weight&#7522; = w&#7522; / &Sigma; w (over the criteria that apply to this product)
-coverage          = &Sigma; normalised weight&#7522; (over the criteria actually scored)
-competitiveness   = &Sigma; (normalised weight&#7522; &times; score&#7522;) / coverage</pre>
-  <ul>
-    <li>Scores are 0 to 100 and must come from a review with a rationale and a source. Nothing is derived from product vectors or names.</li>
-    <li>Below <strong>0.5</strong> weighted coverage the result is <code>null</code> and sorts last. Missing scores are never filled with zero; a genuine 0 beats unknown.</li>
-    <li>This stage only re-orders the shortlist. It cannot add or remove a tool, and there is <strong>no blended score</strong>.</li>
-    <li>Default catalogue reviews are all unknown, so in normal use Stage 2 changes nothing. Only the explicit <code>demo: true</code> flag loads the labelled PhET worked example.</li>
-  </ul>
+  <h2>4. The shortlist</h2>
+  <ol class="steps">
+    <li>The interview chooses one category. Tools in the other categories are not considered.</li>
+    <li>Surviving tools are sorted by compatibility, then by id.</li>
+    <li>The first 5 form the shortlist. Each category has only 2 to 5 tools, so the gates do most of the narrowing.</li>
+  </ol>
 
-  <h2>6. A real run</h2>
-  <p>This is what the live system did on this machine with Claude Opus as the interviewer. The teacher said: <em>"an interactive physics simulation where students predict and test how changing the distance of a weight from a pivot affects balance"</em>, then <em>"science to ages 12 to 14, shared laptops without student accounts; free, quick to set up, and no generative AI."</em></p>
+  <h2>5. Competitiveness</h2>
+  <p>Eleven checks grade the tool itself: Safety (S1 learner data, S2 child safety, S3 harmful AI output, S4 fairness), Usability (U1 keyboard, U2 readable, U3 teacher set-up) and Learning (L1 fits the objective, L2 helpful feedback, L3 evidence of impact, L4 thinking before answers).</p>
+  <p><strong>Which checks apply.</strong> S1, S2, U1, U2, U3, L1, L2 and L3 apply to every tool. S3 and L4 apply to tools with generative AI. S4 applies to generative AI and to other tools that make AI decisions, such as adaptive practice. So a tool gets 8, 9 or 11 checks.</p>
+  <p><strong>Weights</strong> are set per category. The last column is the total weight when 8 / all 11 checks apply.</p>
+  <table>
+    <tr><th>Category</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>U1</th><th>U2</th><th>U3</th><th>L1</th><th>L2</th><th>L3</th><th>L4</th><th>Total</th></tr>
+    <tr><td><code>sim</code></td><td>2</td><td>2</td><td>4</td><td>3</td><td>3</td><td>3</td><td>3</td><td>5</td><td>3</td><td>4</td><td>3</td><td>25 / 35</td></tr><tr><td><code>adaptive</code></td><td>4</td><td>2</td><td>4</td><td>2</td><td>2</td><td>3</td><td>2</td><td>4</td><td>4</td><td>5</td><td>3</td><td>26 / 35</td></tr><tr><td><code>retrieval</code></td><td>2</td><td>2</td><td>4</td><td>3</td><td>2</td><td>3</td><td>3</td><td>4</td><td>5</td><td>5</td><td>3</td><td>26 / 36</td></tr><tr><td><code>response</code></td><td>3</td><td>3</td><td>4</td><td>3</td><td>2</td><td>3</td><td>5</td><td>3</td><td>3</td><td>2</td><td>3</td><td>24 / 34</td></tr><tr><td><code>formative</code></td><td>4</td><td>2</td><td>4</td><td>3</td><td>2</td><td>3</td><td>4</td><td>4</td><td>5</td><td>3</td><td>3</td><td>27 / 37</td></tr><tr><td><code>collab</code></td><td>3</td><td>4</td><td>4</td><td>3</td><td>3</td><td>3</td><td>4</td><td>3</td><td>2</td><td>2</td><td>3</td><td>24 / 34</td></tr><tr><td><code>create</code></td><td>3</td><td>4</td><td>4</td><td>3</td><td>3</td><td>3</td><td>3</td><td>3</td><td>2</td><td>2</td><td>3</td><td>23 / 33</td></tr><tr><td><code>access</code></td><td>3</td><td>2</td><td>4</td><td>3</td><td>5</td><td>5</td><td>3</td><td>3</td><td>2</td><td>3</td><td>3</td><td>26 / 36</td></tr><tr><td><code>coding</code></td><td>2</td><td>2</td><td>4</td><td>3</td><td>3</td><td>3</td><td>4</td><td>4</td><td>4</td><td>3</td><td>3</td><td>25 / 35</td></tr><tr><td><code>tutor</code></td><td>4</td><td>4</td><td>5</td><td>4</td><td>2</td><td>2</td><td>2</td><td>3</td><td>3</td><td>4</td><td>5</td><td>24 / 38</td></tr><tr><td><code>language</code></td><td>3</td><td>3</td><td>4</td><td>3</td><td>2</td><td>3</td><td>2</td><td>4</td><td>4</td><td>4</td><td>3</td><td>25 / 35</td></tr>
+  </table>
+  <div class="formula">n<sub>i</sub> = w<sub>i</sub> / W &nbsp;&nbsp; (W = total weight of the checks that apply)<br>coverage = sum of n<sub>i</sub> over the checks that have a score<br>competitiveness = sum( n<sub>i</sub> &times; score<sub>i</sub> ) / coverage</div>
+  <ul>
+    <li>Each score runs 0 to 100 and comes from a sourced review of the tool.</li>
+    <li>A check with no score is left out of both sides of the formula. It is never counted as zero.</li>
+    <li>A tool needs coverage of at least 0.5 to receive a score. Below that, it shows as unscored.</li>
+  </ul>
+  <div class="card"><strong>Worked example.</strong> PhET gets 8 checks, so W = 2+2+3+3+3+5+3+4 = 25. With scores S1 80, S2 85, U1 75, U2 80, U3 90, L1 90, L2 70, L3 65, the sum is 160+170+225+240+270+450+210+260 = 1985, and 1985 / 25 = <strong>79.4</strong>.</div>
+
+  <h2>6. Final order</h2>
+  <p>The shortlist is re-ordered by competitiveness, highest first. Unscored tools follow. Ties keep the compatibility order, then id. Competitiveness changes the order only; it never adds or removes a tool and never changes compatibility.</p>
+
+  <h2>7. A real run</h2>
+  <p>A teacher asks for <em>"an interactive physics simulation where students predict and test how changing the distance of a weight from a pivot affects balance"</em> for science, ages 12 to 14, on shared laptops with no student accounts, free, quick to set up and no generative AI. Meno reads:</p>
   <div class="card">
-    <p><strong>Interview result:</strong> category <code>sim</code> (confidence 0.9), a single known need <code>inquiry = 1</code> (confidence 0.9), ages 12&ndash;14, subject Physics (science), constraints <code>sharedDevices, fewLogins, lowCost, quickSetup, avoidAI</code>. Ready after two answers.</p>
-    <p><strong>Search result:</strong> 2 of the simulation tools survive the gates.</p>
+    <p>Category <code>sim</code> (0.9) &middot; need <code>inquiry = 1</code> &middot; ages 12&ndash;14 &middot; constraints <code>sharedDevices, fewLogins, lowCost, quickSetup, avoidAI</code>.</p>
     <table>
-      <tr><th>Tool</th><th>Outcome</th><th>Why</th></tr>
+      <tr><th>Tool</th><th>Result</th><th>Reason</th></tr>
       <tr><td>Algodoo</td><td><span class="tag">shortlisted</span> 1.000</td><td>free, no accounts, light setup, science, ages 8&ndash;16</td></tr>
       <tr><td>PhET</td><td><span class="tag">shortlisted</span> 1.000</td><td>free, no accounts, light setup, science, ages 8&ndash;18</td></tr>
-      <tr><td>GeoGebra, Desmos</td><td><span class="tag bad">gated</span></td><td>subject is maths only</td></tr>
-      <tr><td>Labster</td><td><span class="tag bad">gated</span></td><td>ages 14&ndash;19 and paid, accounts required</td></tr>
+      <tr><td>GeoGebra, Desmos</td><td><span class="tag bad">removed</span></td><td>maths only</td></tr>
+      <tr><td>Labster</td><td><span class="tag bad">removed</span></td><td>ages 14&ndash;19, paid, accounts required</td></tr>
     </table>
-    <p>Both shortlisted tools score exactly 1.0 because there is a single active need: the tie described in section 4. With no reviews the order falls back to id, so Algodoo is listed first. The ranking is therefore not saying Algodoo is better; it is saying both point the same way and neither has evidence yet.</p>
+    <p>One need means both tools point exactly the same way, so both score 1.000 and the order falls back to id.</p>
   </div>
 
-  <h2>7. What you can and cannot trust</h2>
-  <div class="good"><strong>Solid:</strong> the arithmetic is deterministic and covered by 135 automated tests; every interview value is tied to a verbatim quote; gates and shortlist are auditable; unknowns are never silently turned into numbers.</div>
-  <div class="note"><strong>Not validated:</strong> the ten-axis embedding, the catalogue vectors, the masking policy, equal axis weights, category weights, the coverage threshold. The single-need tie means "adequacy" is not measured. A separate evaluation metric is expected to replace this v0 fit.</div>
+  <h2>8. Constants</h2>
+  <table>
+    <tr><th>Constant</th><th>Value</th></tr>
+    <tr><td>Shortlist size (topK)</td><td>5 (allowed 1 to 20)</td></tr>
+    <tr><td>Minimum coverage for a score</td><td>0.5</td></tr>
+    <tr><td>Competitiveness scale</td><td>0 to 100</td></tr>
+    <tr><td>Need values and tool vectors</td><td>0 to 1, ten dimensions</td></tr>
+    <tr><td>Interview ready</td><td>category confidence &ge; 0.6, need confidence &ge; 0.5</td></tr>
+    <tr><td>Interview limits</td><td>20 turns, 4000 characters per answer, 30 minutes</td></tr>
+    <tr><td>Catalogue</td><td>40 tools in 11 categories</td></tr>
+    <tr><td>Versions</td><td><code>two-stage-2026-11-19-v2</code>, weights <code>proposed-2026-11-19-v1</code></td></tr>
+  </table>
 
-  <h2>8. Where it lives in the code</h2>
+  <details>
+    <summary>The 40-tool catalogue and its vectors</summary>
+    <p>Vector order: practice, feedback, inquiry, adaptivity, collaboration, play, insight, access, scaffold, creation. "Checks" is how many of the 11 criteria apply.</p>
+    <table>
+      <tr><th>Tool</th><th>Category</th><th>Ages</th><th>Subjects</th><th>pract</th><th>feedb</th><th>inqui</th><th>adapt</th><th>colla</th><th>play</th><th>insig</th><th>acces</th><th>scaff</th><th>creat</th><th>Gen. AI</th><th>Accounts</th><th>Setup</th><th>Cost</th><th>Checks</th></tr>
+      <tr><td>PhET Interactive Simulations</td><td><code>sim</code></td><td>8&ndash;18</td><td>science, maths</td><td>0.2</td><td>0.6</td><td>1</td><td>0.2</td><td>0.5</td><td>0.4</td><td>0.3</td><td>0.7</td><td>0.5</td><td>0.2</td><td>no</td><td>none</td><td>light</td><td>free</td><td>8</td></tr><tr><td>GeoGebra</td><td><code>sim</code></td><td>11&ndash;18</td><td>maths</td><td>0.4</td><td>0.5</td><td>0.85</td><td>0.3</td><td>0.3</td><td>0.2</td><td>0.4</td><td>0.4</td><td>0.5</td><td>0.5</td><td>no</td><td>optional</td><td>light</td><td>free</td><td>8</td></tr><tr><td>Desmos Classroom</td><td><code>sim</code></td><td>11&ndash;18</td><td>maths</td><td>0.4</td><td>0.7</td><td>0.8</td><td>0.3</td><td>0.6</td><td>0.4</td><td>0.8</td><td>0.6</td><td>0.6</td><td>0.4</td><td>no</td><td>optional</td><td>light</td><td>free</td><td>8</td></tr><tr><td>Algodoo</td><td><code>sim</code></td><td>8&ndash;16</td><td>science</td><td>0.1</td><td>0.4</td><td>0.9</td><td>0.1</td><td>0.4</td><td>0.7</td><td>0.1</td><td>0.3</td><td>0.3</td><td>0.7</td><td>no</td><td>none</td><td>light</td><td>free</td><td>8</td></tr><tr><td>Labster</td><td><code>sim</code></td><td>14&ndash;19</td><td>science</td><td>0.3</td><td>0.7</td><td>0.85</td><td>0.4</td><td>0.2</td><td>0.5</td><td>0.6</td><td>0.4</td><td>0.7</td><td>0.2</td><td>no</td><td>required</td><td>heavy</td><td>paid</td><td>8</td></tr><tr><td>Khan Academy</td><td><code>adaptive</code></td><td>6&ndash;18</td><td>any</td><td>0.8</td><td>0.8</td><td>0.3</td><td>0.8</td><td>0.1</td><td>0.3</td><td>0.7</td><td>0.6</td><td>0.7</td><td>0.1</td><td>no</td><td>required</td><td>light</td><td>free</td><td>9</td></tr><tr><td>IXL</td><td><code>adaptive</code></td><td>5&ndash;18</td><td>maths, english, science</td><td>0.9</td><td>0.8</td><td>0.1</td><td>0.9</td><td>0</td><td>0.4</td><td>0.8</td><td>0.4</td><td>0.6</td><td>0</td><td>no</td><td>required</td><td>heavy</td><td>paid</td><td>9</td></tr><tr><td>Sparx Maths</td><td><code>adaptive</code></td><td>11&ndash;16</td><td>maths</td><td>0.9</td><td>0.8</td><td>0.1</td><td>0.8</td><td>0</td><td>0.3</td><td>0.9</td><td>0.5</td><td>0.7</td><td>0</td><td>no</td><td>required</td><td>heavy</td><td>paid</td><td>9</td></tr><tr><td>DreamBox Math</td><td><code>adaptive</code></td><td>5&ndash;14</td><td>maths</td><td>0.7</td><td>0.8</td><td>0.4</td><td>0.9</td><td>0</td><td>0.6</td><td>0.7</td><td>0.5</td><td>0.7</td><td>0.1</td><td>no</td><td>required</td><td>heavy</td><td>paid</td><td>9</td></tr><tr><td>Dr Frost Maths</td><td><code>adaptive</code></td><td>11&ndash;18</td><td>maths</td><td>0.8</td><td>0.7</td><td>0.1</td><td>0.7</td><td>0</td><td>0.2</td><td>0.7</td><td>0.3</td><td>0.6</td><td>0</td><td>no</td><td>required</td><td>light</td><td>free</td><td>9</td></tr><tr><td>Quizlet</td><td><code>retrieval</code></td><td>11&ndash;18</td><td>any</td><td>1</td><td>0.6</td><td>0</td><td>0.5</td><td>0.2</td><td>0.5</td><td>0.4</td><td>0.5</td><td>0.4</td><td>0.2</td><td>no</td><td>optional</td><td>light</td><td>freemium</td><td>8</td></tr><tr><td>Anki</td><td><code>retrieval</code></td><td>16&ndash;99</td><td>any</td><td>1</td><td>0.4</td><td>0</td><td>0.6</td><td>0</td><td>0.1</td><td>0.1</td><td>0.3</td><td>0.3</td><td>0.3</td><td>no</td><td>optional</td><td>heavy</td><td>free</td><td>8</td></tr><tr><td>Seneca Learning</td><td><code>retrieval</code></td><td>11&ndash;18</td><td>any</td><td>0.9</td><td>0.7</td><td>0.1</td><td>0.6</td><td>0</td><td>0.3</td><td>0.6</td><td>0.5</td><td>0.6</td><td>0</td><td>no</td><td>required</td><td>light</td><td>freemium</td><td>8</td></tr><tr><td>Carousel Learning</td><td><code>retrieval</code></td><td>7&ndash;18</td><td>any</td><td>0.9</td><td>0.6</td><td>0</td><td>0.3</td><td>0.1</td><td>0.2</td><td>0.7</td><td>0.4</td><td>0.5</td><td>0</td><td>no</td><td>optional</td><td>light</td><td>freemium</td><td>8</td></tr><tr><td>Kahoot!</td><td><code>response</code></td><td>7&ndash;18</td><td>any</td><td>0.6</td><td>0.6</td><td>0.1</td><td>0.1</td><td>0.4</td><td>1</td><td>0.5</td><td>0.3</td><td>0.3</td><td>0.2</td><td>no</td><td>none</td><td>light</td><td>freemium</td><td>8</td></tr><tr><td>Blooket</td><td><code>response</code></td><td>7&ndash;16</td><td>any</td><td>0.6</td><td>0.5</td><td>0</td><td>0.2</td><td>0.3</td><td>1</td><td>0.5</td><td>0.3</td><td>0.3</td><td>0.1</td><td>no</td><td>optional</td><td>light</td><td>freemium</td><td>8</td></tr><tr><td>Gimkit</td><td><code>response</code></td><td>9&ndash;18</td><td>any</td><td>0.6</td><td>0.5</td><td>0</td><td>0.3</td><td>0.4</td><td>1</td><td>0.5</td><td>0.3</td><td>0.3</td><td>0.2</td><td>no</td><td>optional</td><td>light</td><td>paid</td><td>8</td></tr><tr><td>Plickers</td><td><code>response</code></td><td>5&ndash;18</td><td>any</td><td>0.5</td><td>0.7</td><td>0.1</td><td>0.1</td><td>0.3</td><td>0.4</td><td>0.8</td><td>0.6</td><td>0.4</td><td>0</td><td>no</td><td>none</td><td>light</td><td>free</td><td>8</td></tr><tr><td>Mentimeter</td><td><code>response</code></td><td>11&ndash;18</td><td>any</td><td>0.3</td><td>0.6</td><td>0.2</td><td>0.1</td><td>0.7</td><td>0.5</td><td>0.7</td><td>0.5</td><td>0.3</td><td>0.2</td><td>no</td><td>none</td><td>light</td><td>freemium</td><td>8</td></tr><tr><td>Socrative</td><td><code>formative</code></td><td>8&ndash;18</td><td>any</td><td>0.5</td><td>0.8</td><td>0.1</td><td>0.2</td><td>0.2</td><td>0.4</td><td>0.9</td><td>0.4</td><td>0.4</td><td>0</td><td>no</td><td>none</td><td>light</td><td>freemium</td><td>8</td></tr><tr><td>Formative</td><td><code>formative</code></td><td>8&ndash;18</td><td>any</td><td>0.5</td><td>0.9</td><td>0.3</td><td>0.3</td><td>0.2</td><td>0.2</td><td>1</td><td>0.5</td><td>0.5</td><td>0.3</td><td>no</td><td>required</td><td>heavy</td><td>freemium</td><td>8</td></tr><tr><td>Edpuzzle</td><td><code>formative</code></td><td>9&ndash;18</td><td>any</td><td>0.5</td><td>0.7</td><td>0.3</td><td>0.3</td><td>0.1</td><td>0.3</td><td>0.9</td><td>0.6</td><td>0.6</td><td>0.2</td><td>no</td><td>required</td><td>light</td><td>freemium</td><td>8</td></tr><tr><td>Nearpod</td><td><code>formative</code></td><td>7&ndash;18</td><td>any</td><td>0.4</td><td>0.7</td><td>0.5</td><td>0.3</td><td>0.6</td><td>0.6</td><td>0.9</td><td>0.5</td><td>0.6</td><td>0.3</td><td>no</td><td>none</td><td>heavy</td><td>paid</td><td>8</td></tr><tr><td>Padlet</td><td><code>collab</code></td><td>7&ndash;18</td><td>any</td><td>0.1</td><td>0.3</td><td>0.4</td><td>0.1</td><td>1</td><td>0.4</td><td>0.4</td><td>0.4</td><td>0.2</td><td>0.7</td><td>no</td><td>optional</td><td>light</td><td>freemium</td><td>8</td></tr><tr><td>Miro</td><td><code>collab</code></td><td>13&ndash;18</td><td>any</td><td>0</td><td>0.3</td><td>0.5</td><td>0.1</td><td>1</td><td>0.3</td><td>0.3</td><td>0.3</td><td>0.2</td><td>0.8</td><td>no</td><td>required</td><td>heavy</td><td>freemium</td><td>8</td></tr><tr><td>FigJam</td><td><code>collab</code></td><td>13&ndash;18</td><td>any</td><td>0</td><td>0.2</td><td>0.5</td><td>0</td><td>1</td><td>0.4</td><td>0.2</td><td>0.3</td><td>0.2</td><td>0.8</td><td>no</td><td>required</td><td>light</td><td>free</td><td>8</td></tr><tr><td>Canva for Education</td><td><code>create</code></td><td>7&ndash;18</td><td>any</td><td>0.1</td><td>0.2</td><td>0.3</td><td>0.1</td><td>0.6</td><td>0.4</td><td>0.2</td><td>0.5</td><td>0.4</td><td>1</td><td>yes</td><td>required</td><td>light</td><td>free</td><td>11</td></tr><tr><td>Book Creator</td><td><code>create</code></td><td>5&ndash;14</td><td>any</td><td>0.1</td><td>0.3</td><td>0.3</td><td>0.2</td><td>0.5</td><td>0.5</td><td>0.4</td><td>0.7</td><td>0.5</td><td>1</td><td>no</td><td>optional</td><td>light</td><td>freemium</td><td>8</td></tr><tr><td>Adobe Express</td><td><code>create</code></td><td>13&ndash;18</td><td>arts, any</td><td>0</td><td>0.2</td><td>0.2</td><td>0.1</td><td>0.4</td><td>0.4</td><td>0.1</td><td>0.4</td><td>0.3</td><td>1</td><td>yes</td><td>required</td><td>light</td><td>free</td><td>11</td></tr><tr><td>Immersive Reader</td><td><code>access</code></td><td>5&ndash;18</td><td>any</td><td>0.3</td><td>0.4</td><td>0.1</td><td>0.6</td><td>0</td><td>0.1</td><td>0.2</td><td>1</td><td>0.8</td><td>0.1</td><td>no</td><td>none</td><td>light</td><td>free</td><td>8</td></tr><tr><td>Read&amp;Write</td><td><code>access</code></td><td>7&ndash;19</td><td>any</td><td>0.3</td><td>0.4</td><td>0.1</td><td>0.6</td><td>0.1</td><td>0.1</td><td>0.3</td><td>1</td><td>0.8</td><td>0.4</td><td>no</td><td>optional</td><td>light</td><td>paid</td><td>8</td></tr><tr><td>Lexia Core5 Reading</td><td><code>access</code></td><td>5&ndash;12</td><td>english</td><td>0.8</td><td>0.8</td><td>0.1</td><td>0.9</td><td>0</td><td>0.4</td><td>0.8</td><td>0.8</td><td>0.8</td><td>0</td><td>no</td><td>required</td><td>heavy</td><td>paid</td><td>9</td></tr><tr><td>Scratch</td><td><code>coding</code></td><td>8&ndash;16</td><td>computing, any</td><td>0.2</td><td>0.4</td><td>0.8</td><td>0.2</td><td>0.5</td><td>0.7</td><td>0.1</td><td>0.4</td><td>0.4</td><td>1</td><td>no</td><td>optional</td><td>light</td><td>free</td><td>8</td></tr><tr><td>Code.org</td><td><code>coding</code></td><td>5&ndash;18</td><td>computing</td><td>0.5</td><td>0.7</td><td>0.6</td><td>0.4</td><td>0.4</td><td>0.6</td><td>0.6</td><td>0.5</td><td>0.8</td><td>0.7</td><td>no</td><td>optional</td><td>light</td><td>free</td><td>8</td></tr><tr><td>micro:bit MakeCode</td><td><code>coding</code></td><td>8&ndash;16</td><td>computing, science</td><td>0.2</td><td>0.6</td><td>0.9</td><td>0.2</td><td>0.6</td><td>0.6</td><td>0.2</td><td>0.4</td><td>0.6</td><td>0.9</td><td>no</td><td>none</td><td>heavy</td><td>freemium</td><td>8</td></tr><tr><td>Khanmigo</td><td><code>tutor</code></td><td>11&ndash;18</td><td>any</td><td>0.6</td><td>0.9</td><td>0.5</td><td>0.9</td><td>0.1</td><td>0.3</td><td>0.7</td><td>0.6</td><td>0.8</td><td>0.3</td><td>yes</td><td>required</td><td>light</td><td>paid</td><td>11</td></tr><tr><td>MagicSchool</td><td><code>tutor</code></td><td>5&ndash;18</td><td>any</td><td>0.4</td><td>0.6</td><td>0.3</td><td>0.6</td><td>0.2</td><td>0.2</td><td>0.5</td><td>0.6</td><td>0.6</td><td>0.5</td><td>yes</td><td>required</td><td>light</td><td>freemium</td><td>11</td></tr><tr><td>Aila by Oak</td><td><code>tutor</code></td><td>5&ndash;16</td><td>any</td><td>0.5</td><td>0.4</td><td>0.4</td><td>0.4</td><td>0.3</td><td>0.2</td><td>0.4</td><td>0.5</td><td>0.8</td><td>0.3</td><td>yes</td><td>required</td><td>light</td><td>free</td><td>11</td></tr><tr><td>Duolingo for Schools</td><td><code>language</code></td><td>13&ndash;18</td><td>languages</td><td>0.9</td><td>0.8</td><td>0</td><td>0.7</td><td>0</td><td>0.9</td><td>0.6</td><td>0.4</td><td>0.6</td><td>0</td><td>no</td><td>required</td><td>light</td><td>free</td><td>8</td></tr><tr><td>Language Nut</td><td><code>language</code></td><td>7&ndash;14</td><td>languages</td><td>0.8</td><td>0.7</td><td>0</td><td>0.4</td><td>0.1</td><td>0.6</td><td>0.6</td><td>0.5</td><td>0.6</td><td>0.1</td><td>no</td><td>required</td><td>light</td><td>paid</td><td>8</td></tr>
+    </table>
+  </details>
+
+  <h2>Where it lives</h2>
   <table>
     <tr><th>Concern</th><th>File</th></tr>
     <tr><td>Interview instructions</td><td><code>agent.md</code></td></tr>
-    <tr><td>Providers (OpenAI, Claude, demo)</td><td><code>src/server/interview/provider.ts</code>, <code>config.ts</code></td></tr>
-    <tr><td>Validation, profile derivation</td><td><code>src/server/interview/schema.ts</code>, <code>service.ts</code></td></tr>
-    <tr><td>Dimensions and cosine maths</td><td><code>src/lib/dimensions.ts</code>, <code>compatibility.ts</code></td></tr>
-    <tr><td>Gates, shortlist, ranking</td><td><code>src/lib/match.ts</code></td></tr>
-    <tr><td>Rubric and weights</td><td><code>src/lib/criteria.ts</code>, <code>product-evaluation.ts</code></td></tr>
+    <tr><td>Providers (Claude, OpenAI, demo)</td><td><code>src/server/interview/provider.ts</code></td></tr>
+    <tr><td>Compatibility maths</td><td><code>src/lib/compatibility.ts</code></td></tr>
+    <tr><td>Gates and shortlist</td><td><code>src/lib/match.ts</code></td></tr>
+    <tr><td>Weights and evaluation</td><td><code>src/lib/criteria.ts</code>, <code>product-evaluation.ts</code></td></tr>
     <tr><td>Catalogue</td><td><code>src/lib/catalog.ts</code></td></tr>
-    <tr><td>API</td><td><code>POST /api/interview</code>, <code>POST /api/search</code></td></tr>
-    <tr><td>Full spec</td><td><code>docs/search-engine.md</code>, <code>docs/interview.md</code></td></tr>
   </table>
 </main>
 

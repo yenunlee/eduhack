@@ -19,11 +19,15 @@ function categorized(): ModelTurn {
   t.question = { text: "What would the class use the simulations to investigate?", hint: "A task or concept is enough." };
   return t;
 }
-function ready(): ModelTurn {
+function ready(sufficient = true): ModelTurn {
   const t = categorized(); t.outcome = "ready"; t.question = null;
   t.context = { ages: [12, 14], ageLabel: "Ages 12–14", subject: { label: "Physics", group: "science" }, size: null,
     constraints: ["lowCost", "fewLogins"], needs: ["Investigating with simulations"], contextLabel: "Physics class",
     evidence: [CONTEXT], constraintsChecked: true };
+  // Live interviews finish only with six known dimensions (two positive); the extras quote the CONTEXT answer.
+  if (sufficient) for (const [id, value] of [["feedback", .5], ["scaffold", .5], ["collaboration", 0], ["play", 0], ["access", 0]] as const) {
+    Object.assign(t.assessment.dimensions.find(d => d.id === id)!, { value, confidence: .8, evidence: ["no logins"] });
+  }
   t.assessment.summary = "Your physics class needs simulations, free access and no pupil accounts.";
   return t;
 }
@@ -210,7 +214,7 @@ test("expiry timer deletes private state without depending on the next request's
 
 test("validation diagnostics contain static path/rule only, never offending evidence", () => {
   const t = ready(); t.assessment.dimensions[2].evidence = ["private fabricated phrase"];
-  assert.throws(() => validateTurn(t, [{ role: "user", content: CATEGORY }]), error => {
+  assert.throws(() => validateTurn(t, [{ role: "user", content: CATEGORY }, { role: "user", content: CONTEXT }]), error => {
     assert.ok(error instanceof InterviewFailure);
     assert.deepEqual(error.diagnostic, { path: "assessment.dimensions[2].evidence", rule: "verbatim_user_quote" });
     assert.doesNotMatch(JSON.stringify(error), /private fabricated phrase/);
@@ -301,7 +305,7 @@ test("service derives hasAnswer from the current request and still rejects a com
 });
 
 test("profile derives knownDimensions including explicit zero while preserving unknowns", () => {
-  const t = ready();
+  const t = ready(false);
   Object.assign(t.assessment.dimensions[0], { value: 0, confidence: .9, evidence: ["No drill practice is needed."] });
   const transcript = [{ role: "user" as const, content: CATEGORY }, { role: "user" as const, content: CONTEXT },
     { role: "user" as const, content: "No drill practice is needed." }];
@@ -435,4 +439,23 @@ test("semantic repairs consume the existing request budget and cannot run after 
   const e = await expiring.handle({ action: "start" });
   await assert.rejects(expiring.handle({ action: "answer", sessionToken: e.sessionToken, answer: CATEGORY }), hasCode("SESSION_EXPIRED"));
   assert.equal(expiredCalls, 2);
+});
+
+test("live interviews finish only when gates and metric are covered; the demo path keeps its short script", () => {
+  const live = (t: ModelTurn, answers = 3) => validateTurn(t, Array.from({ length: answers }, (_, i) => ({ role: "user" as const, content: [CATEGORY, CONTEXT, CONTEXT][i % 3] })), { live: true });
+  const rule = (rule: string) => (e: unknown) => e instanceof InterviewFailure && e.diagnostic?.rule === rule;
+  assert.equal(live(ready()).outcome, "ready");
+  assert.throws(() => live(ready(false)), rule("live_ready_requires_needs_covered"));
+  let t = ready(); t.context.ages = null; t.context.ageLabel = null; assert.throws(() => live(t), rule("live_ready_requires_ages_known"));
+  t = ready(); t.context.subject = null; assert.throws(() => live(t), rule("live_ready_requires_subject_known"));
+  t = ready(); t.context.constraintsChecked = false; assert.throws(() => live(t), () => true);
+  t = ready(); t.assessment.dimensions.find(d => d.id === "feedback")!.confidence = .4;
+  assert.throws(() => live(t), rule("live_ready_requires_needs_covered"), "known dimensions need confidence of at least .5");
+  t = ready(); for (const id of ["collaboration", "play", "access"]) t.assessment.dimensions.find(d => d.id === id)!.value = 0;
+  t.assessment.dimensions.find(d => d.id === "feedback")!.value = 0; t.assessment.dimensions.find(d => d.id === "scaffold")!.value = 0;
+  assert.throws(() => live(t), rule("live_ready_requires_needs_covered"), "two positive needs are required");
+  assert.equal(live(ready(false), 14).outcome, "ready", "the metric floor is waived after 14 answers");
+  t = ready(false); t.context.constraintsChecked = false;
+  assert.throws(() => live(t, 14), () => true, "the gates are never waived");
+  assert.equal(validateTurn(ready(false), [{ role: "user", content: CATEGORY }, { role: "user", content: CONTEXT }]).outcome, "ready", "non-live validation is unchanged");
 });

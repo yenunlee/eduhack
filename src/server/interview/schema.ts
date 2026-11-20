@@ -80,8 +80,24 @@ function evidence(value: unknown, transcript: InterviewMessage[], max: number, p
   // Normalize only after every item verifies, and never unwrap recursively or alter interior text.
   value.splice(0, value.length, ...normalized);
 }
-/** Schema + semantic validation is also applied to fixture/demo providers, never just trusted. */
-export function validateTurn(value: unknown, transcript: InterviewMessage[]): ModelTurn {
+/**
+ * When a live interview may finish: the gates (ages, subject, every practical restriction) are covered and enough
+ * dimensions are known to make the fit meaningful. After `relaxAfterAnswers` answers the metric floor is waived so a
+ * teacher who cannot answer more is never trapped; the gates still have to be covered.
+ */
+export const READINESS = Object.freeze({ minKnownNeeds: 6, minPositiveNeeds: 2, minConfidence: 0.5, relaxAfterAnswers: 14 });
+export function readinessGap(t: ModelTurn, answers: number): string | null {
+  const c = t.context;
+  if (c.ages === null) return "ages_known";
+  if (c.subject === null) return "subject_known";
+  if (!c.constraintsChecked) return "constraints_covered";
+  const known = t.assessment.dimensions.filter(d => d.value !== null && d.confidence >= READINESS.minConfidence);
+  const positive = known.filter(d => (d.value ?? 0) > 0);
+  if (answers < READINESS.relaxAfterAnswers && (known.length < READINESS.minKnownNeeds || positive.length < READINESS.minPositiveNeeds)) return "needs_covered";
+  return null;
+}
+/** Schema + semantic validation is also applied to fixture/demo providers, never just trusted. `live` adds the stricter finish rule. */
+export function validateTurn(value: unknown, transcript: InterviewMessage[], options: { live?: boolean } = {}): ModelTurn {
   const t = record(value, ["outcome", "question", "assessment", "categoryEvidence", "context"], "response");
   assert(["interviewing", "ready", "unsupported"].includes(t.outcome as string), "outcome", "enum");
   if (t.question !== null) {
@@ -119,6 +135,10 @@ export function validateTurn(value: unknown, transcript: InterviewMessage[]): Mo
   const result = t as unknown as ModelTurn;
   result.assessment.dimensions.sort((x, y) => DIMS.indexOf(x.id) - DIMS.indexOf(y.id));
   if (result.outcome === "ready") assert(canMakeProfile(result) && c.constraintsChecked && (c.ages !== null || c.subject !== null), "outcome", "ready_requires_category_needs_context_constraints");
+  if (result.outcome === "ready" && options.live) {
+    const gap = readinessGap(result, transcript.filter(m => m.role === "user").length);
+    assert(gap === null, "outcome", `live_ready_requires_${gap}`);
+  }
   if (result.outcome === "unsupported") assert(a.category === null && a.missing.length > 0 && transcript.some(m => m.role === "user"), "outcome", "unsupported_requires_null_category_and_reason");
   return result;
 }

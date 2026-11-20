@@ -78,7 +78,7 @@ export class InterviewService {
         // Provider errors (including HTTP, auth, rate limits, timeout and malformed envelopes) are never repaired.
         const raw = await provider.generate({ action: request.action, hasAnswer: request.answer !== undefined, transcript, previous: session.current, instructions, turn, ...(repair ? { repair } : {}) }, signal);
         try {
-          const validated = validateTurn(raw, transcript);
+          const validated = validateTurn(raw, transcript, { live: session.provider !== "demo" });
           if (request.action === "refine" && !request.answer && validated.outcome !== "interviewing") throw invalidOutput("outcome", "reopen_requires_interviewing");
           if (starting && (validated.outcome !== "interviewing" || validated.assessment.category !== null || validated.assessment.dimensions.some(d => d.value !== null))) throw invalidOutput("outcome", "start_requires_unknown_category_and_needs");
           current = validated;
