@@ -24,12 +24,12 @@ export interface InterviewResponse {
   complete: boolean;
   profile: Profile | null;
   assessment: InterviewAssessment;
-  provider: "openai" | "demo";
+  provider: "openai" | "anthropic" | "demo";
   turn: number;
   maxTurns: number;
 }
 export interface InterviewStatus {
-  provider: "openai";
+  provider: "openai" | "anthropic";
   configured: boolean;
   model: string;
   demoAvailable: boolean;

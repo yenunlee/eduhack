@@ -35,7 +35,7 @@ export function isInterviewResponse(v: unknown): v is InterviewResponse {
   if (!object(v) || !object(v.assessment)) return false;
   const a = v.assessment;
   return typeof v.sessionToken === "string" && v.sessionToken.length > 0 && v.sessionToken.length <= 100000 &&
-    (v.provider === "openai" || v.provider === "demo") && typeof v.complete === "boolean" &&
+    (v.provider === "openai" || v.provider === "anthropic" || v.provider === "demo") && typeof v.complete === "boolean" &&
     ["interviewing", "ready", "unsupported"].includes(String(v.outcome)) &&
     (v.complete ? v.outcome !== "interviewing" : v.outcome === "interviewing") &&
     integer(v.turn) && integer(v.maxTurns) && (v.maxTurns as number) > 0 &&

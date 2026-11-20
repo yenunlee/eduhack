@@ -13,6 +13,8 @@ interface Session {
 }
 export interface ServiceOptions {
   providers: Partial<Record<InterviewProvider["id"], InterviewProvider>>;
+  /** Which provider serves non-demo interviews; evaluated per start. Defaults to openai. */
+  liveProvider?: () => "openai" | "anthropic";
   instructions?: () => Promise<string>;
   now?: () => number;
   maxSessions?: number;
@@ -37,7 +39,7 @@ export class InterviewService {
     let session = this.sessions.get(id);
     if (starting) {
       if (this.sessions.size >= (this.options.maxSessions ?? LIMITS.maxSessions)) throw new InterviewFailure("SESSION_CAPACITY", "The interview service is busy. Please try again later.", 503, true);
-      session = { provider: request.demo ? "demo" : "openai", messages: [], current: null, turn: 0, followUps: 0, requests: 0,
+      session = { provider: request.demo ? "demo" : (this.options.liveProvider?.() ?? "openai"), messages: [], current: null, turn: 0, followUps: 0, requests: 0,
         expiresAt: this.now() + (this.options.ttlMs ?? LIMITS.sessionTtlSeconds * 1000), busy: false };
       this.sessions.set(id, session);
       // Delete private transcript state even when no subsequent HTTP request triggers pruning.

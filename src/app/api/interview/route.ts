@@ -1,14 +1,14 @@
 import type { InterviewStatus } from "../../../lib/interview-contract";
-import { LIMITS, PROMPT_VERSION, readConfig } from "../../../server/interview/config";
+import { LIMITS, PROMPT_VERSION, readAnthropicConfig, readConfig, readLiveProvider } from "../../../server/interview/config";
 import { DemoInterviewProvider } from "../../../server/interview/demo-provider";
 import { InterviewFailure, invalidRequest, publicFailure } from "../../../server/interview/errors";
-import { OpenAIInterviewProvider, readBoundedText } from "../../../server/interview/provider";
+import { AnthropicInterviewProvider, OpenAIInterviewProvider, readBoundedText } from "../../../server/interview/provider";
 import { InterviewService } from "../../../server/interview/service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
-const serviceVersion = `${PROMPT_VERSION}:sessions-v2`;
+const serviceVersion = `${PROMPT_VERSION}:sessions-v3`;
 const globals = globalThis as typeof globalThis & {
   menoInterviewCache?: {
     version: string; service: InterviewService;
@@ -22,7 +22,8 @@ function service(): InterviewService {
   const cached = globals.menoInterviewCache;
   if (cached?.version === serviceVersion && cached.serviceClass === InterviewService && cached.providerClass === OpenAIInterviewProvider && cached.errorClass === InterviewFailure) return cached.service;
   cached?.service.dispose();
-  const interviewService = new InterviewService({ providers: {
+  const interviewService = new InterviewService({ liveProvider: () => readLiveProvider(), providers: {
+    anthropic: { id: "anthropic", generate: (input, signal) => new AnthropicInterviewProvider(readAnthropicConfig()).generate(input, signal) },
     openai: { id: "openai", generate: (input, signal) => new OpenAIInterviewProvider(readConfig()).generate(input, signal) },
     demo: { id: "demo", generate: (input, signal) => {
       if (!readConfig().demoAvailable) throw new InterviewFailure("DEMO_DISABLED", "The demo is unavailable. Please use the live interview.", 503);
@@ -35,8 +36,10 @@ function service(): InterviewService {
 }
 export async function GET(): Promise<Response> {
   const config = readConfig();
+  const provider = readLiveProvider();
+  const live = provider === "anthropic" ? readAnthropicConfig() : config;
   const status: InterviewStatus = {
-    provider: "openai", configured: Boolean(config.apiKey), model: config.model, demoAvailable: config.demoAvailable,
+    provider, configured: Boolean(live.apiKey), model: live.model, demoAvailable: config.demoAvailable,
     promptVersion: PROMPT_VERSION,
     limits: { maxTurns: LIMITS.maxTurns, maxAnswerChars: LIMITS.maxAnswerChars, sessionTtlSeconds: LIMITS.sessionTtlSeconds },
   };

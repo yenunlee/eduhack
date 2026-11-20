@@ -18,6 +18,7 @@ const ready = (): InterviewResponse => ({ ...response(), complete: true, outcome
 test("interview validation accepts unknown needs, ready profiles and unsupported outcomes", () => {
   assert.equal(isInterviewResponse(response()), true);
   assert.equal(isInterviewResponse(ready()), true);
+  assert.equal(isInterviewResponse({ ...response(), provider: "anthropic" }), true, "Claude-served interviews are valid");
   assert.equal(isInterviewResponse({ ...response(), outcome: "unsupported", complete: true, question: null }), true);
   assert.equal(isInterviewResponse({ ...response(), outcome: "ready", complete: true, question: null }), false, "ready requires a usable profile");
   assert.equal(isInterviewResponse({ ...ready(), outcome: "unsupported" }), false, "unsupported must not fabricate a profile");

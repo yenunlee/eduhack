@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meno Search Engine</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --surface: #ffffff; --ink: #1d1b18; --muted: #6a655d; --line: #e4dfd5;
+    --accent: #2f5d50; --accent-soft: #e3efe9; --warn: #9a5b12; --warn-soft: #f8ecd9; --bad: #9b2c2c; --bad-soft: #f6e1e1;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151714; --surface: #1d201c; --ink: #ecebe6; --muted: #a09b90; --line: #2f332d;
+      --accent: #7fc3ab; --accent-soft: #1f2e28; --warn: #e0a85b; --warn-soft: #2e2516; --bad: #e08a8a; --bad-soft: #321d1d;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #151714; --surface: #1d201c; --ink: #ecebe6; --muted: #a09b90; --line: #2f332d;
+    --accent: #7fc3ab; --accent-soft: #1f2e28; --warn: #e0a85b; --warn-soft: #2e2516; --bad: #e08a8a; --bad-soft: #321d1d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 40px 16px 96px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 1.35rem; margin: 56px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 28px 0 6px; }
+  p { margin: 10px 0; }
+  .lede { color: var(--muted); font-size: 1.05rem; }
+  code, .mono { font-family: var(--mono); font-size: .88em; }
+  code { background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font: .85rem/1.55 var(--mono); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 14px 0; }
+  .note { border-left: 4px solid var(--warn); background: var(--warn-soft); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 14px 0; }
+  .good { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 14px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; margin: 12px 0; display: block; overflow-x: auto; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  .tag { display: inline-block; font-size: .75rem; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); }
+  .tag.bad { background: var(--bad-soft); color: var(--bad); }
+  svg text { fill: var(--ink); font: 13px system-ui, sans-serif; }
+  svg .muted { fill: var(--muted); font-size: 11.5px; }
+  svg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+  svg .hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  svg .gate { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.5; }
+  svg .arrow { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  svg { width: 100%; height: auto; display: block; }
+  .theme { position: fixed; top: 12px; right: 12px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: .85rem; }
+  /* calculator */
+  .dims { display: grid; gap: 6px; margin: 12px 0; }
+  .dim { display: grid; grid-template-columns: 22px 120px 1fr 44px; align-items: center; gap: 10px; font-size: .9rem; }
+  .dim.off { opacity: .45; }
+  .dim input[type=range] { width: 100%; accent-color: var(--accent); }
+  .bar { height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--accent); }
+  .result { display: grid; grid-template-columns: 150px 1fr 60px; gap: 10px; align-items: center; padding: 5px 0; font-size: .92rem; }
+  .result.gated { color: var(--muted); }
+  button.mini { font: inherit; font-size: .82rem; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; margin: 2px 4px 2px 0; }
+  button.mini:hover { border-color: var(--accent); }
+  @media (max-width: 560px) { .dim { grid-template-columns: 22px 92px 1fr 38px; gap: 6px; } .result { grid-template-columns: 110px 1fr 50px; } }
+</style>
+</head>
+<body>
+<button class="theme" id="theme" aria-label="Toggle light or dark">Theme</button>
+<main>
+  <p class="tag">Meno / EduX Challenge, Track 2</p>
+  <h1>How the Meno search engine works</h1>
+  <p class="lede">A teacher describes a class in conversation. Meno turns that into ten numbers, filters out tools that cannot work, shortlists the ones whose capabilities point the same way as the class's needs, then orders that shortlist by a separate evidence rubric. Nothing is blended into one magic score.</p>
+
+  <div class="note"><strong>Read this first.</strong> The catalogue vectors, category weights, the 0.5 coverage threshold and the masking rule are all engineering proposals, not validated measurements. The product reviews are empty by default. Treat results as a transparent sorting aid, not a verdict on any product.</div>
+
+  <h2>1. The whole workflow</h2>
+  <svg viewBox="0 0 820 330" role="img" aria-label="Pipeline from interview to ranked shortlist">
+    <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+    <rect class="box" x="10" y="20" width="150" height="74" rx="10"/><text x="85" y="48" text-anchor="middle" font-weight="600">1. Interview</text><text class="muted" x="85" y="66" text-anchor="middle">spoken or typed</text><text class="muted" x="85" y="81" text-anchor="middle">Claude / OpenAI</text>
+    <rect class="hot" x="185" y="20" width="150" height="74" rx="10"/><text x="260" y="48" text-anchor="middle" font-weight="600">2. Needs profile</text><text class="muted" x="260" y="66" text-anchor="middle">10 values, 0 to 1</text><text class="muted" x="260" y="81" text-anchor="middle">or "unknown"</text>
+    <rect class="gate" x="360" y="20" width="150" height="74" rx="10"/><text x="435" y="48" text-anchor="middle" font-weight="600">3. Gates</text><text class="muted" x="435" y="66" text-anchor="middle">category, age, subject,</text><text class="muted" x="435" y="81" text-anchor="middle">cost, logins, AI, setup</text>
+    <rect class="hot" x="535" y="20" width="130" height="74" rx="10"/><text x="600" y="48" text-anchor="middle" font-weight="600">4. Stage 1</text><text class="muted" x="600" y="66" text-anchor="middle">masked cosine</text><text class="muted" x="600" y="81" text-anchor="middle">keep top 5</text>
+    <rect class="box" x="685" y="20" width="125" height="74" rx="10"/><text x="747" y="48" text-anchor="middle" font-weight="600">5. Stage 2</text><text class="muted" x="747" y="66" text-anchor="middle">evidence rubric</text><text class="muted" x="747" y="81" text-anchor="middle">re-orders only</text>
+    <path class="arrow" d="M160 57H183" marker-end="url(#a)"/><path class="arrow" d="M335 57H358" marker-end="url(#a)"/><path class="arrow" d="M510 57H533" marker-end="url(#a)"/><path class="arrow" d="M665 57H683" marker-end="url(#a)"/>
+
+    <text class="muted" x="10" y="140">What each step is made of</text>
+    <rect class="box" x="10" y="150" width="190" height="160" rx="10"/>
+    <text x="22" y="174" font-weight="600">Interview rules</text>
+    <text class="muted" x="22" y="194">First question: what task?</text>
+    <text class="muted" x="22" y="210">Then one adaptive follow-up</text>
+    <text class="muted" x="22" y="226">Every value needs an exact</text>
+    <text class="muted" x="22" y="242">quote from the teacher</text>
+    <text class="muted" x="22" y="258">Server rejects unquoted values</text>
+    <text class="muted" x="22" y="274">Ready when category, one need,</text>
+    <text class="muted" x="22" y="290">age or subject, constraints known</text>
+    <rect class="box" x="215" y="150" width="190" height="160" rx="10"/>
+    <text x="227" y="174" font-weight="600">Gate rules</text>
+    <text class="muted" x="227" y="194">Known violation = excluded</text>
+    <text class="muted" x="227" y="210">Unknown fact = kept, flagged</text>
+    <text class="muted" x="227" y="226">Age range must be fully inside</text>
+    <text class="muted" x="227" y="242">Chosen category is honoured,</text>
+    <text class="muted" x="227" y="258">never swapped for another</text>
+    <rect class="box" x="420" y="150" width="190" height="160" rx="10"/>
+    <text x="432" y="174" font-weight="600">Stage 1 maths</text>
+    <text class="muted" x="432" y="194">Mask to known, positive needs</text>
+    <text class="muted" x="432" y="210">Normalise both vectors</text>
+    <text class="muted" x="432" y="226">Dot product = compatibility</text>
+    <text class="muted" x="432" y="242">Ties broken by product id</text>
+    <text class="muted" x="432" y="258">Direction only, not adequacy</text>
+    <rect class="box" x="625" y="150" width="185" height="160" rx="10"/>
+    <text x="637" y="174" font-weight="600">Stage 2 maths</text>
+    <text class="muted" x="637" y="194">11 checks: Safety, Usability,</text>
+    <text class="muted" x="637" y="210">Learning; weights per category</text>
+    <text class="muted" x="637" y="226">Needs 50% weighted coverage</text>
+    <text class="muted" x="637" y="242">else score = unknown, last</text>
+    <text class="muted" x="637" y="258">Cannot change who is on</text>
+    <text class="muted" x="637" y="274">the shortlist</text>
+  </svg>
+
+  <h2>2. Where the numbers come from</h2>
+  <h3>The teacher's side: ten need dimensions</h3>
+  <p>The interview model fills in ten values. Each is an intensity from 0 to 1, or <em>unknown</em>. Unknown is never treated as zero or as a midpoint.</p>
+  <table>
+    <tr><th>Dimension</th><th>What the teacher needs</th></tr>
+    <tr><td><code>practice</code></td><td>Recall, spaced repetition, sustained practice</td></tr>
+    <tr><td><code>feedback</code></td><td>Informative feedback that helps correct or revise (not automatically the fastest)</td></tr>
+    <tr><td><code>inquiry</code></td><td>Predicting, investigating, changing variables, testing explanations</td></tr>
+    <tr><td><code>adaptivity</code></td><td>Different levels or pacing for different learners</td></tr>
+    <tr><td><code>collaboration</code></td><td>Peer discussion, joint reasoning, group work</td></tr>
+    <tr><td><code>play</code></td><td>Explicitly requested game mechanics (not generic "engagement")</td></tr>
+    <tr><td><code>insight</code></td><td>The <em>teacher</em> seeing who understands</td></tr>
+    <tr><td><code>access</code></td><td>Inclusive participation and chosen accessibility supports</td></tr>
+    <tr><td><code>scaffold</code></td><td>Hints, structure, manageable cognitive load</td></tr>
+    <tr><td><code>creation</code></td><td>Making, designing, coding or producing something for this task</td></tr>
+  </table>
+  <div class="card">
+    <strong>Intensity anchors:</strong> 0 = explicitly not needed &middot; .25 = secondary &middot; .5 = useful &middot; .75 = strong &middot; 1 = essential.<br>
+    <strong>Confidence</strong> (about .9 for explicit statements, .6 for a justified inference, under .5 if ambiguous) is stored beside each value as evidence metadata. It never multiplies the score.<br>
+    <strong>Evidence discipline:</strong> each value must carry up to three exact verbatim quotes from the teacher. The server checks every quote against the transcript and rejects the turn (then asks the model to repair it once) if a quote is missing or does not support the need. "Interactive physics simulation" sets only <code>inquiry</code>; the other nine stay unknown.
+  </div>
+  <h3>The tool's side: capability vectors</h3>
+  <p>Each of the 41 catalogue tools has a hand-written ten-number vector in the same order. For example PhET is <code>[.2, .6, 1.0, .2, .5, .4, .3, .7, .5, .2]</code>. These are labelled "illustrative" throughout the app: they are placeholders, not measurements.</p>
+
+  <h2>3. Gates: who is allowed to compete</h2>
+  <table>
+    <tr><th>Teacher says</th><th>Excluded when</th></tr>
+    <tr><td>Learner ages</td><td>the product's age range does not contain the <em>whole</em> requested range</td></tr>
+    <tr><td>Subject</td><td>subject missing from the product, unless it supports "any"</td></tr>
+    <tr><td>No generative AI</td><td>product has generative AI</td></tr>
+    <tr><td>No student accounts</td><td>product requires them</td></tr>
+    <tr><td>Quick setup</td><td>heavy setup</td></tr>
+    <tr><td>Free</td><td>paid only</td></tr>
+    <tr><td>Shared devices / privacy</td><td>product explicitly fails them</td></tr>
+    <tr><td>(maths)</td><td>no declared capability on any active need (<code>noActiveSupport</code>)</td></tr>
+  </table>
+  <p>A <strong>known</strong> violation excludes. A <strong>missing</strong> fact does not: the product stays in, marked "unknown", because eligibility is never displayed as verified suitability. "Prefer free" is not "paid forbidden"; the interview asks which one it is.</p>
+
+  <h2>4. Stage 1: compatibility (masked cosine)</h2>
+  <ol>
+    <li><strong>Active set.</strong> Dimensions the teacher's need is <em>known</em> and <em>greater than zero</em>.</li>
+    <li><strong>Mask.</strong> Zero out every other dimension in both the teacher's vector and the product's vector, before any norms are computed.</li>
+    <li><strong>Normalise</strong> each masked vector to length 1.</li>
+    <li><strong>Compatibility</strong> = dot product of the two unit vectors.</li>
+  </ol>
+  <pre>m&#7522; = 1 if dimension i is known AND teacher need u&#7522; &gt; 0, else 0
+u&prime; = m &times; u        p&prime; = m &times; p
+compatibility = (u&prime;/||u&prime;||) &middot; (p&prime;/||p&prime;||)</pre>
+  <div class="note">
+    <strong>What this does and does not mean.</strong> It measures <em>direction</em>, not how much capability a tool has. With one active need, every tool with any positive support on it scores exactly 1.0, however small. Proportional vectors also tie. It is not a percentage of requirements met, and not evidence of learning benefit. Equal dimension weights and the "strictly positive" rule are engineering policy.
+  </div>
+  <p>Within the chosen category, eligible tools are sorted by compatibility (then id) and the first <code>topK</code> (default 5, up to 20) form the shortlist.</p>
+
+  <h3>Try it</h3>
+  <p>Tick the dimensions the teacher has stated, set their intensity, and watch the active mask and the scores of the simulation tools change. Unticked means <em>unknown</em>. A ticked dimension at 0 is a <em>known zero</em> and is also excluded from the maths.</p>
+  <div class="card" id="calc">
+    <div>
+      <button class="mini" data-preset="one">One need (inquiry)</button>
+      <button class="mini" data-preset="three">Inquiry + feedback + access</button>
+      <button class="mini" data-preset="zero">Inquiry, with games known-zero</button>
+      <button class="mini" data-preset="clear">Clear</button>
+    </div>
+    <div class="dims" id="dims"></div>
+    <p><strong>Active dimensions:</strong> <span id="active" class="mono"></span></p>
+    <div id="results"></div>
+    <p class="muted" style="color:var(--muted);font-size:.85rem">Tools shown: the five catalogue simulations, ignoring other gates so you can see the maths. Vectors are the illustrative catalogue values.</p>
+  </div>
+
+  <h2>5. Stage 2: product competitiveness</h2>
+  <p>Eleven checks, grouped as Safety (S1 learner data, S2 child safety, S3 harmful AI output, S4 fairness), Usability (U1 keyboard, U2 readable, U3 teacher set-up) and Learning (L1 fits objective, L2 helpful feedback, L3 evidence of impact, L4 thinking before answers). S3, S4 and L4 apply to AI tools only. Each category has its own proposed weights, for example simulations weight "fits the objective" at 5 and learner data at 2, while AI tutors weight harmful output and thinking-before-answers at 5.</p>
+  <pre>normalised weight&#7522; = w&#7522; / &Sigma; w (over the criteria that apply to this product)
+coverage          = &Sigma; normalised weight&#7522; (over the criteria actually scored)
+competitiveness   = &Sigma; (normalised weight&#7522; &times; score&#7522;) / coverage</pre>
+  <ul>
+    <li>Scores are 0 to 100 and must come from a review with a rationale and a source. Nothing is derived from product vectors or names.</li>
+    <li>Below <strong>0.5</strong> weighted coverage the result is <code>null</code> and sorts last. Missing scores are never filled with zero; a genuine 0 beats unknown.</li>
+    <li>This stage only re-orders the shortlist. It cannot add or remove a tool, and there is <strong>no blended score</strong>.</li>
+    <li>Default catalogue reviews are all unknown, so in normal use Stage 2 changes nothing. Only the explicit <code>demo: true</code> flag loads the labelled PhET worked example.</li>
+  </ul>
+
+  <h2>6. A real run</h2>
+  <p>This is what the live system did on this machine with Claude Opus as the interviewer. The teacher said: <em>"an interactive physics simulation where students predict and test how changing the distance of a weight from a pivot affects balance"</em>, then <em>"science to ages 12 to 14, shared laptops without student accounts; free, quick to set up, and no generative AI."</em></p>
+  <div class="card">
+    <p><strong>Interview result:</strong> category <code>sim</code> (confidence 0.9), a single known need <code>inquiry = 1</code> (confidence 0.9), ages 12&ndash;14, subject Physics (science), constraints <code>sharedDevices, fewLogins, lowCost, quickSetup, avoidAI</code>. Ready after two answers.</p>
+    <p><strong>Search result:</strong> 2 of the simulation tools survive the gates.</p>
+    <table>
+      <tr><th>Tool</th><th>Outcome</th><th>Why</th></tr>
+      <tr><td>Algodoo</td><td><span class="tag">shortlisted</span> 1.000</td><td>free, no accounts, light setup, science, ages 8&ndash;16</td></tr>
+      <tr><td>PhET</td><td><span class="tag">shortlisted</span> 1.000</td><td>free, no accounts, light setup, science, ages 8&ndash;18</td></tr>
+      <tr><td>GeoGebra, Desmos</td><td><span class="tag bad">gated</span></td><td>subject is maths only</td></tr>
+      <tr><td>Labster</td><td><span class="tag bad">gated</span></td><td>ages 14&ndash;19 and paid, accounts required</td></tr>
+    </table>
+    <p>Both shortlisted tools score exactly 1.0 because there is a single active need: the tie described in section 4. With no reviews the order falls back to id, so Algodoo is listed first. The ranking is therefore not saying Algodoo is better; it is saying both point the same way and neither has evidence yet.</p>
+  </div>
+
+  <h2>7. What you can and cannot trust</h2>
+  <div class="good"><strong>Solid:</strong> the arithmetic is deterministic and covered by 135 automated tests; every interview value is tied to a verbatim quote; gates and shortlist are auditable; unknowns are never silently turned into numbers.</div>
+  <div class="note"><strong>Not validated:</strong> the ten-axis embedding, the catalogue vectors, the masking policy, equal axis weights, category weights, the coverage threshold. The single-need tie means "adequacy" is not measured. A separate evaluation metric is expected to replace this v0 fit.</div>
+
+  <h2>8. Where it lives in the code</h2>
+  <table>
+    <tr><th>Concern</th><th>File</th></tr>
+    <tr><td>Interview instructions</td><td><code>agent.md</code></td></tr>
+    <tr><td>Providers (OpenAI, Claude, demo)</td><td><code>src/server/interview/provider.ts</code>, <code>config.ts</code></td></tr>
+    <tr><td>Validation, profile derivation</td><td><code>src/server/interview/schema.ts</code>, <code>service.ts</code></td></tr>
+    <tr><td>Dimensions and cosine maths</td><td><code>src/lib/dimensions.ts</code>, <code>compatibility.ts</code></td></tr>
+    <tr><td>Gates, shortlist, ranking</td><td><code>src/lib/match.ts</code></td></tr>
+    <tr><td>Rubric and weights</td><td><code>src/lib/criteria.ts</code>, <code>product-evaluation.ts</code></td></tr>
+    <tr><td>Catalogue</td><td><code>src/lib/catalog.ts</code></td></tr>
+    <tr><td>API</td><td><code>POST /api/interview</code>, <code>POST /api/search</code></td></tr>
+    <tr><td>Full spec</td><td><code>docs/search-engine.md</code>, <code>docs/interview.md</code></td></tr>
+  </table>
+</main>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  try { var saved = localStorage.getItem("meno-theme"); if (saved) root.setAttribute("data-theme", saved); } catch (e) {}
+  document.getElementById("theme").addEventListener("click", function () {
+    var dark = root.getAttribute("data-theme") ? root.getAttribute("data-theme") === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    var next = dark ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("meno-theme", next); } catch (e) {}
+  });
+
+  var DIMS = ["practice","feedback","inquiry","adaptivity","collaboration","play","insight","access","scaffold","creation"];
+  var TOOLS = [
+    ["PhET",      [0.2,0.6,1.0,0.2,0.5,0.4,0.3,0.7,0.5,0.2]],
+    ["GeoGebra",  [0.4,0.5,0.85,0.3,0.3,0.2,0.4,0.4,0.5,0.5]],
+    ["Desmos",    [0.4,0.7,0.8,0.3,0.6,0.4,0.8,0.6,0.6,0.4]],
+    ["Algodoo",   [0.1,0.4,0.9,0.1,0.4,0.7,0.1,0.3,0.3,0.7]],
+    ["Labster",   [0.3,0.7,0.85,0.4,0.2,0.5,0.6,0.4,0.7,0.2]]
+  ];
+  var state = DIMS.map(function () { return { known: false, v: 0.5 }; });
+  var dimsEl = document.getElementById("dims");
+  var rows = DIMS.map(function (d, i) {
+    var row = document.createElement("div"); row.className = "dim off";
+    row.innerHTML = '<input type="checkbox" aria-label="' + d + ' known"><span>' + d + '</span><input type="range" min="0" max="1" step="0.05" value="0.5" aria-label="' + d + ' intensity"><span class="mono"></span>';
+    var cb = row.children[0], rg = row.children[2];
+    cb.addEventListener("change", function () { state[i].known = cb.checked; render(); });
+    rg.addEventListener("input", function () { state[i].v = parseFloat(rg.value); render(); });
+    dimsEl.appendChild(row); return row;
+  });
+  function render() {
+    var active = [];
+    rows.forEach(function (row, i) {
+      row.className = "dim" + (state[i].known ? "" : " off");
+      row.children[0].checked = state[i].known; row.children[2].value = state[i].v;
+      row.children[3].textContent = state[i].known ? state[i].v.toFixed(2) : "?";
+      if (state[i].known && state[i].v > 0) active.push(i);
+    });
+    document.getElementById("active").textContent = active.length ? active.map(function (i) { return DIMS[i]; }).join(", ") : "none (set at least one positive need)";
+    var out = document.getElementById("results"); out.innerHTML = "";
+    var scored = TOOLS.map(function (t) {
+      if (!active.length) return { n: t[0], s: null, why: "no active need" };
+      var uu = 0, pp = 0, dot = 0;
+      active.forEach(function (i) { uu += state[i].v * state[i].v; pp += t[1][i] * t[1][i]; dot += state[i].v * t[1][i]; });
+      if (pp === 0) return { n: t[0], s: null, why: "no support" };
+      return { n: t[0], s: dot / (Math.sqrt(uu) * Math.sqrt(pp)) };
+    }).sort(function (a, b) { return (b.s === null ? -1 : b.s) - (a.s === null ? -1 : a.s) || a.n.localeCompare(b.n); });
+    scored.forEach(function (r) {
+      var el = document.createElement("div"); el.className = "result" + (r.s === null ? " gated" : "");
+      el.innerHTML = "<span>" + r.n + '</span><span class="bar"><i style="width:' + (r.s === null ? 0 : Math.round(r.s * 100)) + '%"></i></span><span class="mono">' + (r.s === null ? r.why : r.s.toFixed(3)) + "</span>";
+      out.appendChild(el);
+    });
+  }
+  function preset(vals) { state.forEach(function (s, i) { s.known = vals[i] !== undefined; s.v = vals[i] !== undefined ? vals[i] : 0.5; }); render(); }
+  document.querySelectorAll("[data-preset]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var p = b.getAttribute("data-preset");
+      if (p === "one") preset({ 2: 1 });
+      else if (p === "three") preset({ 2: 1, 1: 0.7, 7: 0.8 });
+      else if (p === "zero") preset({ 2: 1, 5: 0 });
+      else preset({});
+    });
+  });
+  preset({ 2: 1 });
+})();
+</script>
+</body>
+</html>
